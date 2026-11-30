@@ -52,6 +52,16 @@ Open [http://localhost:3000](http://localhost:3000).
 - **Super Admin:** `admin@fitdesk.com` / `admin123`
 - **Gym Owner:** `owner@gym.com` / `owner123`
 
+### Create or reset the Super Admin (production)
+
+Creates the admin, or resets its password if that email is already a Super Admin. Does not seed demo data.
+
+```bash
+DATABASE_URL="<your-db-url>" ADMIN_EMAIL="you@example.com" ADMIN_PASSWORD="<new-password>" npm run db:create-admin
+```
+
+Optional: `ADMIN_NAME`. Run `npx prisma db push` first on a fresh database.
+
 ## Project structure
 
 ```
