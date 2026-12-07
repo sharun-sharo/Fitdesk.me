@@ -33,20 +33,20 @@ export type GymOffering = {
 const GROUPS: { type: OfferingType; title: string; hint: string; icon: typeof Wallet }[] = [
   {
     type: "SUBSCRIPTION_PLAN",
-    title: "Subscription plans",
+    title: "Gym Subscription",
     hint: "Memberships you can assign to a client",
     icon: Wallet,
   },
   {
     type: "PERSONAL_TRAINING",
-    title: "Personal training",
-    hint: "One-to-one training you can assign to a client",
+    title: "Group Class Subscription",
+    hint: "Group classes sold by period",
     icon: User,
   },
   {
     type: "GYM_SESSION",
-    title: "Gym sessions",
-    hint: "Open gym access sold by period",
+    title: "Personal Trainer",
+    hint: "One-to-one training you can assign to a client",
     icon: Dumbbell,
   },
   {
@@ -191,11 +191,13 @@ export function OfferingsSection({
                     value={draft.name}
                     onChange={(e) => setDraft(group.type, { name: e.target.value })}
                     placeholder={
-                      group.type === "PERSONAL_TRAINING"
-                        ? "Morning PT"
-                        : group.type === "SUBSCRIPTION_PLAN"
-                          ? "Gold monthly"
-                          : "Morning batch"
+                      group.type === "SUBSCRIPTION_PLAN"
+                        ? "Gold monthly"
+                        : group.type === "PERSONAL_TRAINING"
+                          ? "Morning class"
+                          : group.type === "GYM_SESSION"
+                            ? "Morning PT"
+                            : "Morning batch"
                     }
                     className="rounded-xl"
                   />

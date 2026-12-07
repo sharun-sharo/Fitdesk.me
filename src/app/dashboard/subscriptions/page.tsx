@@ -100,9 +100,9 @@ export default function SubscriptionsPage() {
   });
 
   const OFFERING_TYPE_LABELS: Record<OfferingType, string> = {
-    SUBSCRIPTION_PLAN: "Subscription",
-    PERSONAL_TRAINING: "Personal training",
-    GYM_SESSION: "Gym session",
+    SUBSCRIPTION_PLAN: "Gym Subscription",
+    PERSONAL_TRAINING: "Group Class Subscription",
+    GYM_SESSION: "Personal Trainer",
     GROUP_SESSION: "Group session",
   };
 

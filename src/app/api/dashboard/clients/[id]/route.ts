@@ -119,7 +119,7 @@ export async function PATCH(
           },
         });
         if (!training) {
-          return NextResponse.json({ error: "Personal training not found" }, { status: 400 });
+          return NextResponse.json({ error: "Group Class Subscription not found" }, { status: 400 });
         }
         data.personalTrainingId = training.id;
       }
@@ -155,13 +155,13 @@ export async function PATCH(
       const nextName = data.offeringId
         ? (await prisma.gymOffering.findUnique({ where: { id: String(data.offeringId) }, select: { name: true } }))?.name
         : null;
-      changes.push(`Plan: ${nextName ?? "—"}`);
+      changes.push(`Gym Subscription: ${nextName ?? "—"}`);
     }
     if (data.personalTrainingId !== undefined && data.personalTrainingId !== client.personalTrainingId) {
       const nextName = data.personalTrainingId
         ? (await prisma.gymOffering.findUnique({ where: { id: String(data.personalTrainingId) }, select: { name: true } }))?.name
         : null;
-      changes.push(`Personal training: ${nextName ?? "—"}`);
+      changes.push(`Group Class Subscription: ${nextName ?? "—"}`);
     }
     if (data.totalAmount !== undefined && Number(data.totalAmount) !== Number(client.totalAmount))
       changes.push(`Total amount: ₹${Number(updated.totalAmount)}`);

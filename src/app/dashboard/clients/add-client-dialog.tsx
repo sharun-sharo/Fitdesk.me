@@ -222,7 +222,7 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
-              <Label>Subscription</Label>
+              <Label>Gym Subscription</Label>
               <Select
                 value={form.offeringId || "__none__"}
                 onValueChange={(v) => applySelection(v === "__none__" ? "" : v, form.personalTrainingId)}
@@ -243,7 +243,7 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
               </Select>
             </div>
             <div className="grid gap-2">
-              <Label>Personal training</Label>
+              <Label>Group Class Subscription</Label>
               <Select
                 value={form.personalTrainingId || "__none__"}
                 onValueChange={(v) => applySelection(form.offeringId, v === "__none__" ? "" : v)}

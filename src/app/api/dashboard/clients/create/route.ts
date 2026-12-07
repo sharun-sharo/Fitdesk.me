@@ -33,7 +33,7 @@ export async function POST(request: Request) {
         })
       : null;
     if (offeringId && !offering) {
-      return NextResponse.json({ error: "Subscription not found" }, { status: 400 });
+      return NextResponse.json({ error: "Gym Subscription not found" }, { status: 400 });
     }
 
     const personalTrainingId =
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
         })
       : null;
     if (personalTrainingId && !personalTraining) {
-      return NextResponse.json({ error: "Personal training not found" }, { status: 400 });
+      return NextResponse.json({ error: "Group Class Subscription not found" }, { status: 400 });
     }
 
     const gym = await prisma.gym.findUnique({
