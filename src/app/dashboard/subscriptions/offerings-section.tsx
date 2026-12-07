@@ -20,7 +20,7 @@ import {
   type BillingPeriod,
   type OfferingType,
 } from "@/lib/billing-period";
-import { Dumbbell, Pencil, Trash2, User, Users, Wallet } from "lucide-react";
+import { Dumbbell, Pencil, Trash2, Users, Wallet } from "lucide-react";
 
 export type GymOffering = {
   id: string;
@@ -36,12 +36,6 @@ const GROUPS: { type: OfferingType; title: string; hint: string; icon: typeof Wa
     title: "Gym Subscription",
     hint: "Memberships you can assign to a client",
     icon: Wallet,
-  },
-  {
-    type: "PERSONAL_TRAINING",
-    title: "Group Class Subscription",
-    hint: "Group classes sold by period",
-    icon: User,
   },
   {
     type: "GYM_SESSION",
@@ -193,11 +187,9 @@ export function OfferingsSection({
                     placeholder={
                       group.type === "SUBSCRIPTION_PLAN"
                         ? "Gold monthly"
-                        : group.type === "PERSONAL_TRAINING"
-                          ? "Morning class"
-                          : group.type === "GYM_SESSION"
-                            ? "Morning PT"
-                            : "Morning batch"
+                        : group.type === "GYM_SESSION"
+                          ? "Morning PT"
+                          : "Morning batch"
                     }
                     className="rounded-xl"
                   />

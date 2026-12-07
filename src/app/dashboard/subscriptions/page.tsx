@@ -285,7 +285,9 @@ export default function SubscriptionsPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__none__">None — set dates manually</SelectItem>
-                    {offerings.map((plan) => (
+                    {offerings
+                      .filter((plan) => plan.type !== "PERSONAL_TRAINING")
+                      .map((plan) => (
                       <SelectItem key={plan.id} value={plan.id}>
                         {plan.name} · {OFFERING_TYPE_LABELS[plan.type]} · {BILLING_PERIOD_LABELS[plan.period]}
                       </SelectItem>

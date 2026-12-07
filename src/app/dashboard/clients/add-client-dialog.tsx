@@ -21,7 +21,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { formatCurrency } from "@/lib/utils";
 import {
   BILLING_PERIOD_LABELS,
   endDateForPeriod,
@@ -49,21 +48,12 @@ const defaultForm = {
   address: "",
   dateOfBirth: "",
   offeringId: "",
-  personalTrainingId: "",
   subscriptionStartDate: "",
   subscriptionEndDate: "",
   subscriptionStatus: "ACTIVE" as SubscriptionStatusOption,
   totalAmount: "",
   amountPaid: "0",
 };
-
-function combinedAmount(subscription?: OfferingOption, training?: OfferingOption): string {
-  const prices = [subscription?.price, training?.price].filter(
-    (price): price is number => typeof price === "number" && Number.isFinite(price)
-  );
-  if (prices.length === 0) return "";
-  return String(prices.reduce((sum, price) => sum + price, 0));
-}
 
 export function AddClientDialog({ open, onOpenChange }: Props) {
   const [form, setForm] = useState(defaultForm);
@@ -93,19 +83,19 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
     };
   }, [open]);
 
-  function applySelection(offeringId: string, personalTrainingId: string) {
+  function applySubscription(offeringId: string) {
     const subscription = offerings.find((p) => p.id === offeringId && p.type === "SUBSCRIPTION_PLAN");
-    const training = offerings.find((p) => p.id === personalTrainingId && p.type === "PERSONAL_TRAINING");
-    const driver = subscription || training;
     setForm((f) => {
-      const start = driver ? f.subscriptionStartDate || todayYmd() : f.subscriptionStartDate;
+      if (!subscription) {
+        return { ...f, offeringId: "", totalAmount: "" };
+      }
+      const start = f.subscriptionStartDate || todayYmd();
       return {
         ...f,
-        offeringId: subscription?.id ?? "",
-        personalTrainingId: training?.id ?? "",
+        offeringId: subscription.id,
         subscriptionStartDate: start,
-        subscriptionEndDate: driver && start ? endDateForPeriod(start, driver.period) : f.subscriptionEndDate,
-        totalAmount: combinedAmount(subscription, training),
+        subscriptionEndDate: endDateForPeriod(start, subscription.period),
+        totalAmount: Number.isFinite(subscription.price) ? String(subscription.price) : "",
       };
     });
   }
@@ -128,7 +118,6 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
           address: form.address.trim() || null,
           dateOfBirth: form.dateOfBirth || null,
           offeringId: form.offeringId || null,
-          personalTrainingId: form.personalTrainingId || null,
           subscriptionStartDate: form.subscriptionStartDate || null,
           subscriptionEndDate: form.subscriptionEndDate || null,
           subscriptionStatus: form.subscriptionStatus,
@@ -220,55 +209,26 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
               dateOfBirthMode
             />
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="grid gap-2">
-              <Label>Gym Subscription</Label>
-              <Select
-                value={form.offeringId || "__none__"}
-                onValueChange={(v) => applySelection(v === "__none__" ? "" : v, form.personalTrainingId)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="None" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__">None</SelectItem>
-                  {offerings
-                    .filter((plan) => plan.type === "SUBSCRIPTION_PLAN")
-                    .map((plan) => (
-                      <SelectItem key={plan.id} value={plan.id}>
-                        {plan.name} · {BILLING_PERIOD_LABELS[plan.period]}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-2">
-              <Label>Group Class Subscription</Label>
-              <Select
-                value={form.personalTrainingId || "__none__"}
-                onValueChange={(v) => applySelection(form.offeringId, v === "__none__" ? "" : v)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="None" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__">None</SelectItem>
-                  {offerings
-                    .filter((plan) => plan.type === "PERSONAL_TRAINING")
-                    .map((plan) => (
-                      <SelectItem key={plan.id} value={plan.id}>
-                        {plan.name} · {BILLING_PERIOD_LABELS[plan.period]}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-              {(() => {
-                const training = offerings.find((p) => p.id === form.personalTrainingId);
-                return training ? (
-                  <p className="text-xs text-muted-foreground">{formatCurrency(training.price)}</p>
-                ) : null;
-              })()}
-            </div>
+          <div className="grid gap-2">
+            <Label>Gym Subscription</Label>
+            <Select
+              value={form.offeringId || "__none__"}
+              onValueChange={(v) => applySubscription(v === "__none__" ? "" : v)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="None" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">None</SelectItem>
+                {offerings
+                  .filter((plan) => plan.type === "SUBSCRIPTION_PLAN")
+                  .map((plan) => (
+                    <SelectItem key={plan.id} value={plan.id}>
+                      {plan.name} · {BILLING_PERIOD_LABELS[plan.period]}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
@@ -279,13 +239,13 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
                   const start = d ? formatDateFns(d, "yyyy-MM-dd") : "";
                   setForm((f) => {
                     const subscription = offerings.find((p) => p.id === f.offeringId);
-                    const training = offerings.find((p) => p.id === f.personalTrainingId);
-                    const driver = subscription || training;
                     return {
                       ...f,
                       subscriptionStartDate: start,
                       subscriptionEndDate:
-                        start && driver ? endDateForPeriod(start, driver.period) : f.subscriptionEndDate,
+                        start && subscription
+                          ? endDateForPeriod(start, subscription.period)
+                          : f.subscriptionEndDate,
                     };
                   });
                   if (d) setTimeout(() => setEndDatePickerOpen(true), 0);
