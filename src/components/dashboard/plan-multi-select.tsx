@@ -84,7 +84,7 @@ export function PlanMultiSelect({
       </DropdownMenu>
       {selected.map((plan) => (
         <p key={plan.id} className="text-xs text-muted-foreground">
-          {plan.name} · {formatCurrency(plan.price)}
+          {selected.length > 1 ? `${plan.name} · ${formatCurrency(plan.price)}` : formatCurrency(plan.price)}
         </p>
       ))}
     </div>
