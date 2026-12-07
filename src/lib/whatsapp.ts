@@ -203,7 +203,7 @@ export type WelcomeMessageInput = {
 
 /**
  * "Hey Neha, you joined FitDesk Gym. Your Gym Subscription is Gold Monthly, from 7 Dec 2026 to 7 Jan 2027. Welcome. You can reply on WhatsApp anytime."
- * Gym Subscription, Group Class Subscription, and dates are included only when they were set.
+ * Gym Subscription, Personal Trainer, and dates are included only when they were set.
  */
 export function buildClientWelcomeMessage(input: WelcomeMessageInput): string {
   const gym = input.gymName.trim() || "the gym";
@@ -217,8 +217,8 @@ export function buildClientWelcomeMessage(input: WelcomeMessageInput): string {
   const dates =
     start && end ? `, from ${start} to ${end}` : start ? `, from ${start}` : end ? `, until ${end}` : "";
 
-  if (plan) lines.push(`Your Gym Subscription is ${plan}${training ? "" : dates}.`);
-  if (training) lines.push(`Group Class Subscription is ${training}${dates}.`);
+  if (plan) lines.push(`Your Gym Subscription is ${plan}${dates}.`);
+  if (training) lines.push(`Personal Trainer is ${training}${plan ? "" : dates}.`);
   if (!plan && !training && dates) {
     lines.push(`Your membership is${dates.replace(/^, /, " ")}.`);
   }

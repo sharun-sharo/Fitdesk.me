@@ -105,7 +105,9 @@ export async function GET(request: Request) {
         subscriptionStartDate: c.subscriptionStartDate?.toISOString() ?? null,
         subscriptionEndDate: c.subscriptionEndDate?.toISOString() ?? null,
         offeringId: c.offeringId,
+        offeringType: c.offering?.type ?? null,
         offeringName: c.offering?.name ?? null,
+        personalTrainerId: c.personalTrainerId,
         offeringPeriod: c.offering?.period ?? null,
         subscriptionStatus: getEffectiveSubscriptionStatus(
           c.subscriptionStatus,

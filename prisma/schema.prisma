@@ -101,6 +101,7 @@ model GymOffering {
   gym                     Gym      @relation(fields: [gymId], references: [id], onDelete: Cascade)
   clients                 Client[] @relation("ClientSubscription")
   personalTrainingClients Client[] @relation("ClientPersonalTraining")
+  personalTrainerClients  Client[] @relation("ClientPersonalTrainer")
 
   @@index([gymId, type])
 }
@@ -120,6 +121,7 @@ model Client {
   subscriptionStatus    SubscriptionStatus @default(ACTIVE)
   offeringId            String?
   personalTrainingId    String?
+  personalTrainerId     String?
   totalAmount           Decimal            @default(0) @db.Decimal(10, 2)
   amountPaid            Decimal            @default(0) @db.Decimal(10, 2)
   createdAt             DateTime           @default(now())
@@ -127,6 +129,7 @@ model Client {
   gym              Gym           @relation(fields: [gymId], references: [id], onDelete: Cascade)
   offering         GymOffering?  @relation("ClientSubscription", fields: [offeringId], references: [id], onDelete: SetNull)
   personalTraining GymOffering?  @relation("ClientPersonalTraining", fields: [personalTrainingId], references: [id], onDelete: SetNull)
+  personalTrainer  GymOffering?  @relation("ClientPersonalTrainer", fields: [personalTrainerId], references: [id], onDelete: SetNull)
   payments         Payment[]
   history          ClientHistory[]
 
@@ -135,6 +138,7 @@ model Client {
   @@index([subscriptionEndDate])
   @@index([offeringId])
   @@index([personalTrainingId])
+  @@index([personalTrainerId])
 }
 
 model ClientHistory {

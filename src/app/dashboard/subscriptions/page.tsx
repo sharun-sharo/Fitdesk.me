@@ -14,12 +14,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatDate, isExpiringWithinDays, daysUntil } from "@/lib/utils";
+import { formatCurrency, formatDate, isExpiringWithinDays, daysUntil } from "@/lib/utils";
 import { format as formatDateFns } from "date-fns";
 import { LayoutDashboard, CalendarRange } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { endDateForPeriod, todayYmd, BILLING_PERIOD_LABELS, type BillingPeriod, type OfferingType } from "@/lib/billing-period";
+import { endDateForPeriod, todayYmd, BILLING_PERIOD_LABELS, type BillingPeriod } from "@/lib/billing-period";
 import { OfferingsSection, type GymOffering } from "./offerings-section";
 
 type SubscriptionStatusOption = "ACTIVE" | "EXPIRED" | "CANCELLED";
@@ -34,7 +34,9 @@ type SubscriptionRow = {
   subscriptionEndDate: string | null;
   subscriptionStatus: string;
   offeringId: string | null;
+  offeringType?: string | null;
   offeringName: string | null;
+  personalTrainerId?: string | null;
 };
 
 function DaysLeftCell({ subscriptionEndDate, status }: { subscriptionEndDate: string | null; status: string }) {
@@ -94,17 +96,11 @@ export default function SubscriptionsPage() {
   const [offerings, setOfferings] = useState<GymOffering[]>([]);
   const [subForm, setSubForm] = useState({
     offeringId: "",
+    personalTrainerId: "",
     subscriptionStartDate: "",
     subscriptionEndDate: "",
     subscriptionStatus: "ACTIVE" as SubscriptionStatusOption,
   });
-
-  const OFFERING_TYPE_LABELS: Record<OfferingType, string> = {
-    SUBSCRIPTION_PLAN: "Gym Subscription",
-    PERSONAL_TRAINING: "Group Class Subscription",
-    GYM_SESSION: "Personal Trainer",
-    GROUP_SESSION: "Group session",
-  };
 
   const fetchItems = useCallback(async () => {
     try {
@@ -121,7 +117,9 @@ export default function SubscriptionsPage() {
             subscriptionEndDate: c.subscriptionEndDate ? c.subscriptionEndDate.slice(0, 10) : null,
             subscriptionStatus: c.subscriptionStatus,
             offeringId: c.offeringId ?? null,
+            offeringType: c.offeringType ?? null,
             offeringName: c.offeringName ?? null,
+            personalTrainerId: c.personalTrainerId ?? null,
           }))
         );
       }
@@ -152,6 +150,7 @@ export default function SubscriptionsPage() {
     if (!selectedClientId) {
       setSubForm({
         offeringId: "",
+        personalTrainerId: "",
         subscriptionStartDate: "",
         subscriptionEndDate: "",
         subscriptionStatus: "ACTIVE",
@@ -160,17 +159,24 @@ export default function SubscriptionsPage() {
     }
     const client = items.find((c) => c.id === selectedClientId);
     if (client) {
+      const plan = offerings.find(
+        (o) => o.id === client.offeringId && o.type === "SUBSCRIPTION_PLAN"
+      );
+      const trainer = offerings.find(
+        (o) => o.id === client.personalTrainerId && o.type === "GYM_SESSION"
+      );
       setSubForm({
-        offeringId: client.offeringId ?? "",
+        offeringId: plan?.id ?? (client.offeringType === "SUBSCRIPTION_PLAN" ? client.offeringId ?? "" : ""),
+        personalTrainerId: trainer?.id ?? "",
         subscriptionStartDate: client.subscriptionStartDate ?? "",
         subscriptionEndDate: client.subscriptionEndDate ?? "",
         subscriptionStatus: (client.subscriptionStatus as SubscriptionStatusOption) || "ACTIVE",
       });
     }
-  }, [selectedClientId, items]);
+  }, [selectedClientId, items, offerings]);
 
   function applyPlan(planId: string, startDate: string) {
-    const plan = offerings.find((p) => p.id === planId);
+    const plan = offerings.find((p) => p.id === planId && p.type === "SUBSCRIPTION_PLAN");
     if (!plan) {
       setSubForm((f) => ({ ...f, offeringId: "" }));
       return;
@@ -197,6 +203,7 @@ export default function SubscriptionsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           offeringId: subForm.offeringId || null,
+          personalTrainerId: subForm.personalTrainerId || null,
           subscriptionStartDate: subForm.subscriptionStartDate || null,
           subscriptionEndDate: subForm.subscriptionEndDate || null,
           subscriptionStatus: subForm.subscriptionStatus && ["ACTIVE", "EXPIRED", "CANCELLED"].includes(subForm.subscriptionStatus)
@@ -252,8 +259,7 @@ export default function SubscriptionsPage() {
         <CardContent className="p-6">
           <form onSubmit={handleSaveSubscription} className="space-y-4 rounded-xl border p-4 bg-muted/10">
             <p className="text-sm font-medium">Add / Update subscription</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
+            <div className="space-y-2">
                 <Label>Client</Label>
                 <Select value={selectedClientId} onValueChange={setSelectedClientId}>
                   <SelectTrigger className="rounded-xl">
@@ -267,9 +273,10 @@ export default function SubscriptionsPage() {
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Plan or session</Label>
+                <Label>Plan</Label>
                 <Select
                   value={subForm.offeringId || "__none__"}
                   onValueChange={(v) => {
@@ -281,19 +288,53 @@ export default function SubscriptionsPage() {
                   }}
                 >
                   <SelectTrigger className="rounded-xl">
-                    <SelectValue placeholder="Select a plan or session" />
+                    <SelectValue placeholder="None" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__none__">None — set dates manually</SelectItem>
+                    <SelectItem value="__none__">None</SelectItem>
                     {offerings
-                      .filter((plan) => plan.type !== "PERSONAL_TRAINING")
+                      .filter((plan) => plan.type === "SUBSCRIPTION_PLAN")
                       .map((plan) => (
-                      <SelectItem key={plan.id} value={plan.id}>
-                        {plan.name} · {OFFERING_TYPE_LABELS[plan.type]} · {BILLING_PERIOD_LABELS[plan.period]}
-                      </SelectItem>
-                    ))}
+                        <SelectItem key={plan.id} value={plan.id}>
+                          {plan.name} · {BILLING_PERIOD_LABELS[plan.period]}
+                        </SelectItem>
+                      ))}
                   </SelectContent>
                 </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Personal Trainer</Label>
+                <Select
+                  value={subForm.personalTrainerId || "__none__"}
+                  onValueChange={(v) =>
+                    setSubForm((f) => ({
+                      ...f,
+                      personalTrainerId: v === "__none__" ? "" : v,
+                    }))
+                  }
+                >
+                  <SelectTrigger className="rounded-xl">
+                    <SelectValue placeholder="None" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">None</SelectItem>
+                    {offerings
+                      .filter((plan) => plan.type === "GYM_SESSION")
+                      .map((plan) => (
+                        <SelectItem key={plan.id} value={plan.id}>
+                          {plan.name} · {BILLING_PERIOD_LABELS[plan.period]}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+                {(() => {
+                  const trainer = offerings.find(
+                    (p) => p.id === subForm.personalTrainerId && p.type === "GYM_SESSION"
+                  );
+                  return trainer ? (
+                    <p className="text-xs text-muted-foreground">{formatCurrency(trainer.price)}</p>
+                  ) : null;
+                })()}
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -304,7 +345,9 @@ export default function SubscriptionsPage() {
                   onChange={(d) => {
                     const start = d ? formatDateFns(d, "yyyy-MM-dd") : "";
                     setSubForm((f) => {
-                      const plan = offerings.find((p) => p.id === f.offeringId);
+                      const plan = offerings.find(
+                        (p) => p.id === f.offeringId && p.type === "SUBSCRIPTION_PLAN"
+                      );
                       return {
                         ...f,
                         subscriptionStartDate: start,

@@ -50,6 +50,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Group Class Subscription not found" }, { status: 400 });
     }
 
+    const personalTrainerId =
+      typeof body.personalTrainerId === "string" && body.personalTrainerId.trim()
+        ? body.personalTrainerId.trim()
+        : null;
+    const personalTrainer = personalTrainerId
+      ? await prisma.gymOffering.findFirst({
+          where: { id: personalTrainerId, gymId: session.gymId, type: "GYM_SESSION" },
+          select: { id: true, name: true, period: true, price: true },
+        })
+      : null;
+    if (personalTrainerId && !personalTrainer) {
+      return NextResponse.json({ error: "Personal Trainer not found" }, { status: 400 });
+    }
+
     const gym = await prisma.gym.findUnique({
       where: { id: session.gymId },
       select: { name: true },
@@ -72,6 +86,7 @@ export async function POST(request: Request) {
         subscriptionStatus: body.subscriptionStatus || "ACTIVE",
         offeringId: offering?.id ?? null,
         personalTrainingId: personalTraining?.id ?? null,
+        personalTrainerId: personalTrainer?.id ?? null,
         totalAmount: new Decimal(Number(body.totalAmount) || 0),
         amountPaid: new Decimal(Number(body.amountPaid) || 0),
       },
@@ -88,8 +103,8 @@ export async function POST(request: Request) {
             gymName: gym.name,
             planName: offering?.name ?? null,
             planPeriod: offering?.period ?? null,
-            trainingName: personalTraining?.name ?? null,
-            trainingPeriod: personalTraining?.period ?? null,
+            trainingName: personalTrainer?.name ?? null,
+            trainingPeriod: personalTrainer?.period ?? null,
             totalAmount: Number(client.totalAmount),
             startDate: client.subscriptionStartDate,
             endDate: client.subscriptionEndDate,

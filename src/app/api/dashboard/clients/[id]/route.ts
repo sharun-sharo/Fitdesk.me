@@ -99,10 +99,11 @@ export async function PATCH(
           where: {
             id: body.offeringId,
             gymId: session.gymId,
+            type: "SUBSCRIPTION_PLAN",
           },
         });
         if (!offering) {
-          return NextResponse.json({ error: "Plan or session not found" }, { status: 400 });
+          return NextResponse.json({ error: "Gym Subscription not found" }, { status: 400 });
         }
         data.offeringId = offering.id;
       }
@@ -122,6 +123,23 @@ export async function PATCH(
           return NextResponse.json({ error: "Group Class Subscription not found" }, { status: 400 });
         }
         data.personalTrainingId = training.id;
+      }
+    }
+    if (body.personalTrainerId !== undefined) {
+      if (body.personalTrainerId === null || body.personalTrainerId === "") {
+        data.personalTrainerId = null;
+      } else if (typeof body.personalTrainerId === "string") {
+        const trainer = await prisma.gymOffering.findFirst({
+          where: {
+            id: body.personalTrainerId,
+            gymId: session.gymId,
+            type: "GYM_SESSION",
+          },
+        });
+        if (!trainer) {
+          return NextResponse.json({ error: "Personal Trainer not found" }, { status: 400 });
+        }
+        data.personalTrainerId = trainer.id;
       }
     }
 
@@ -162,6 +180,12 @@ export async function PATCH(
         ? (await prisma.gymOffering.findUnique({ where: { id: String(data.personalTrainingId) }, select: { name: true } }))?.name
         : null;
       changes.push(`Group Class Subscription: ${nextName ?? "—"}`);
+    }
+    if (data.personalTrainerId !== undefined && data.personalTrainerId !== client.personalTrainerId) {
+      const nextName = data.personalTrainerId
+        ? (await prisma.gymOffering.findUnique({ where: { id: String(data.personalTrainerId) }, select: { name: true } }))?.name
+        : null;
+      changes.push(`Personal Trainer: ${nextName ?? "—"}`);
     }
     if (data.totalAmount !== undefined && Number(data.totalAmount) !== Number(client.totalAmount))
       changes.push(`Total amount: ₹${Number(updated.totalAmount)}`);
