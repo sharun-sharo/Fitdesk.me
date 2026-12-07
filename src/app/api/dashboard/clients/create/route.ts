@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionOrThrow } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Decimal } from "@prisma/client/runtime/library";
-import { buildClientWelcomeMessage, sendWhatsApp } from "@/lib/whatsapp";
+import { buildClientWelcomeMessage, whatsappMeUrl } from "@/lib/whatsapp";
 import { offeringIdsFromBody, replaceClientPlans, resolvePackagePlans } from "@/lib/client-plans";
 
 export const dynamic = "force-dynamic";
@@ -90,34 +90,28 @@ export async function POST(request: Request) {
     }
 
     const phone = client.phone?.trim();
-    let whatsappError: string | null = null;
-    if (phone && gym) {
-      try {
-        await sendWhatsApp({
-          to: phone,
-          body: buildClientWelcomeMessage({
-            fullName: client.fullName,
-            gymName: gym.name,
-            plans: plans.map((plan) => ({ name: plan.name, period: plan.period })),
-            trainingName: personalTrainer?.name ?? null,
-            trainingPeriod: personalTrainer?.period ?? null,
-            totalAmount: Number(client.totalAmount),
-            startDate: client.subscriptionStartDate,
-            endDate: client.subscriptionEndDate,
-          }),
-        });
-      } catch (err) {
-        whatsappError =
-          err instanceof Error && err.message ? err.message : "Could not send the welcome WhatsApp";
-        console.error("Welcome WhatsApp failed:", whatsappError);
-      }
-    }
+    const whatsappUrl =
+      phone && gym
+        ? whatsappMeUrl(
+            phone,
+            buildClientWelcomeMessage({
+              fullName: client.fullName,
+              gymName: gym.name,
+              plans: plans.map((plan) => ({ name: plan.name, period: plan.period })),
+              trainingName: personalTrainer?.name ?? null,
+              trainingPeriod: personalTrainer?.period ?? null,
+              totalAmount: Number(client.totalAmount),
+              startDate: client.subscriptionStartDate,
+              endDate: client.subscriptionEndDate,
+            })
+          )
+        : null;
 
     return NextResponse.json({
       ...client,
       totalAmount: Number(client.totalAmount),
       amountPaid: Number(client.amountPaid),
-      whatsappError,
+      whatsappUrl,
     });
   } catch (e) {
     if (e instanceof Error && e.message === "Unauthorized") {

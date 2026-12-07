@@ -350,15 +350,18 @@ export function ClientsTable() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         toast({
-          title: "Failed to send",
-          description: data.error || "Could not send reminder",
+          title: "Could not open WhatsApp",
+          description: data.error || "Could not open WhatsApp",
           variant: "destructive",
         });
         return;
       }
+      if (data.url) {
+        window.open(data.url, "_blank", "noopener,noreferrer");
+      }
       toast({
-        title: "Reminder sent",
-        description: "WhatsApp message sent to " + client.fullName,
+        title: "WhatsApp opened",
+        description: "Message ready for " + client.fullName,
       });
     } catch {
       toast({ title: "Failed to send reminder", variant: "destructive" });

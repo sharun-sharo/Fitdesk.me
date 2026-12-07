@@ -84,6 +84,11 @@ export function toWhatsAppRecipient(phone: string): string {
   return toE164(phone).replace(/^\+/, "");
 }
 
+/** Opens WhatsApp on the owner's device with the message filled in. */
+export function whatsappMeUrl(phone: string, body: string): string {
+  return `https://wa.me/${toWhatsAppRecipient(phone)}?text=${encodeURIComponent(body)}`;
+}
+
 export type SendWhatsAppOptions = {
   to: string;
   body: string;

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionOrThrow } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getEffectiveSubscriptionStatus } from "@/lib/utils";
-import { buildRenewalReminderMessage, sendWhatsApp } from "@/lib/whatsapp";
+import { buildRenewalReminderMessage, whatsappMeUrl } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
 
@@ -63,12 +63,10 @@ export async function POST(
       );
     }
 
-    await sendWhatsApp({
-      to: phone,
-      body: buildRenewalReminderMessage(client.fullName, client.gym.name),
+    return NextResponse.json({
+      success: true,
+      url: whatsappMeUrl(phone, buildRenewalReminderMessage(client.fullName, client.gym.name)),
     });
-
-    return NextResponse.json({ success: true });
   } catch (e) {
     if (e instanceof Error && e.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
