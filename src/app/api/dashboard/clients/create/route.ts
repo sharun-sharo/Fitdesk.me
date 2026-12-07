@@ -28,12 +28,16 @@ export async function POST(request: Request) {
         : null;
     const offering = offeringId
       ? await prisma.gymOffering.findFirst({
-          where: { id: offeringId, gymId: session.gymId, type: "SUBSCRIPTION_PLAN" },
+          where: {
+            id: offeringId,
+            gymId: session.gymId,
+            type: { in: ["SUBSCRIPTION_PLAN", "GROUP_SESSION"] },
+          },
           select: { id: true, name: true, period: true, price: true },
         })
       : null;
     if (offeringId && !offering) {
-      return NextResponse.json({ error: "Gym Subscription not found" }, { status: 400 });
+      return NextResponse.json({ error: "Subscription not found" }, { status: 400 });
     }
 
     const personalTrainingId =

@@ -99,11 +99,11 @@ export async function PATCH(
           where: {
             id: body.offeringId,
             gymId: session.gymId,
-            type: "SUBSCRIPTION_PLAN",
+            type: { in: ["SUBSCRIPTION_PLAN", "GROUP_SESSION"] },
           },
         });
         if (!offering) {
-          return NextResponse.json({ error: "Gym Subscription not found" }, { status: 400 });
+          return NextResponse.json({ error: "Subscription not found" }, { status: 400 });
         }
         data.offeringId = offering.id;
       }
@@ -173,7 +173,7 @@ export async function PATCH(
       const nextName = data.offeringId
         ? (await prisma.gymOffering.findUnique({ where: { id: String(data.offeringId) }, select: { name: true } }))?.name
         : null;
-      changes.push(`Gym Subscription: ${nextName ?? "—"}`);
+      changes.push(`Subscription: ${nextName ?? "—"}`);
     }
     if (data.personalTrainingId !== undefined && data.personalTrainingId !== client.personalTrainingId) {
       const nextName = data.personalTrainingId

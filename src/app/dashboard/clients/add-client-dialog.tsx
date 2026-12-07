@@ -94,7 +94,9 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
   }, [open]);
 
   function applySelection(offeringId: string, personalTrainerId: string) {
-    const subscription = offerings.find((p) => p.id === offeringId && p.type === "SUBSCRIPTION_PLAN");
+    const subscription = offerings.find(
+      (p) => p.id === offeringId && (p.type === "SUBSCRIPTION_PLAN" || p.type === "GROUP_SESSION")
+    );
     const trainer = offerings.find((p) => p.id === personalTrainerId && p.type === "GYM_SESSION");
     setForm((f) => {
       const start = subscription ? f.subscriptionStartDate || todayYmd() : f.subscriptionStartDate;
@@ -222,7 +224,7 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
-              <Label>Gym Subscription</Label>
+              <Label>Subscription</Label>
               <Select
                 value={form.offeringId || "__none__"}
                 onValueChange={(v) => applySelection(v === "__none__" ? "" : v, form.personalTrainerId)}
@@ -233,10 +235,11 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
                 <SelectContent>
                   <SelectItem value="__none__">None</SelectItem>
                   {offerings
-                    .filter((plan) => plan.type === "SUBSCRIPTION_PLAN")
+                    .filter((plan) => plan.type === "SUBSCRIPTION_PLAN" || plan.type === "GROUP_SESSION")
                     .map((plan) => (
                       <SelectItem key={plan.id} value={plan.id}>
-                        {plan.name} · {BILLING_PERIOD_LABELS[plan.period]}
+                        {plan.name} · {plan.type === "GROUP_SESSION" ? "Group session" : "Gym Subscription"} ·{" "}
+                        {BILLING_PERIOD_LABELS[plan.period]}
                       </SelectItem>
                     ))}
                 </SelectContent>
@@ -281,7 +284,9 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
                   const start = d ? formatDateFns(d, "yyyy-MM-dd") : "";
                   setForm((f) => {
                     const subscription = offerings.find(
-                      (p) => p.id === f.offeringId && p.type === "SUBSCRIPTION_PLAN"
+                      (p) =>
+                        p.id === f.offeringId &&
+                        (p.type === "SUBSCRIPTION_PLAN" || p.type === "GROUP_SESSION")
                     );
                     return {
                       ...f,

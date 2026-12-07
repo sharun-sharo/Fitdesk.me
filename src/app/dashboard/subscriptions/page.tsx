@@ -160,13 +160,19 @@ export default function SubscriptionsPage() {
     const client = items.find((c) => c.id === selectedClientId);
     if (client) {
       const plan = offerings.find(
-        (o) => o.id === client.offeringId && o.type === "SUBSCRIPTION_PLAN"
+        (o) =>
+          o.id === client.offeringId &&
+          (o.type === "SUBSCRIPTION_PLAN" || o.type === "GROUP_SESSION")
       );
       const trainer = offerings.find(
         (o) => o.id === client.personalTrainerId && o.type === "GYM_SESSION"
       );
       setSubForm({
-        offeringId: plan?.id ?? (client.offeringType === "SUBSCRIPTION_PLAN" ? client.offeringId ?? "" : ""),
+        offeringId:
+          plan?.id ??
+          (client.offeringType === "SUBSCRIPTION_PLAN" || client.offeringType === "GROUP_SESSION"
+            ? client.offeringId ?? ""
+            : ""),
         personalTrainerId: trainer?.id ?? "",
         subscriptionStartDate: client.subscriptionStartDate ?? "",
         subscriptionEndDate: client.subscriptionEndDate ?? "",
@@ -176,7 +182,9 @@ export default function SubscriptionsPage() {
   }, [selectedClientId, items, offerings]);
 
   function applyPlan(planId: string, startDate: string) {
-    const plan = offerings.find((p) => p.id === planId && p.type === "SUBSCRIPTION_PLAN");
+    const plan = offerings.find(
+      (p) => p.id === planId && (p.type === "SUBSCRIPTION_PLAN" || p.type === "GROUP_SESSION")
+    );
     if (!plan) {
       setSubForm((f) => ({ ...f, offeringId: "" }));
       return;
@@ -276,7 +284,7 @@ export default function SubscriptionsPage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Plan</Label>
+                <Label>Subscription</Label>
                 <Select
                   value={subForm.offeringId || "__none__"}
                   onValueChange={(v) => {
@@ -293,10 +301,11 @@ export default function SubscriptionsPage() {
                   <SelectContent>
                     <SelectItem value="__none__">None</SelectItem>
                     {offerings
-                      .filter((plan) => plan.type === "SUBSCRIPTION_PLAN")
+                      .filter((plan) => plan.type === "SUBSCRIPTION_PLAN" || plan.type === "GROUP_SESSION")
                       .map((plan) => (
                         <SelectItem key={plan.id} value={plan.id}>
-                          {plan.name} · {BILLING_PERIOD_LABELS[plan.period]}
+                          {plan.name} · {plan.type === "GROUP_SESSION" ? "Group session" : "Gym Subscription"} ·{" "}
+                          {BILLING_PERIOD_LABELS[plan.period]}
                         </SelectItem>
                       ))}
                   </SelectContent>
@@ -346,7 +355,9 @@ export default function SubscriptionsPage() {
                     const start = d ? formatDateFns(d, "yyyy-MM-dd") : "";
                     setSubForm((f) => {
                       const plan = offerings.find(
-                        (p) => p.id === f.offeringId && p.type === "SUBSCRIPTION_PLAN"
+                        (p) =>
+                          p.id === f.offeringId &&
+                          (p.type === "SUBSCRIPTION_PLAN" || p.type === "GROUP_SESSION")
                       );
                       return {
                         ...f,
