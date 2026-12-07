@@ -19,9 +19,6 @@
    Optional:
 
    - `OPENAI_API_KEY` – For AI Insights
-   - `WHATSAPP_TOKEN` – Meta WhatsApp Cloud API permanent token
-   - `WHATSAPP_PHONE_NUMBER_ID` – Meta phone number id used to send messages
-   - `WHATSAPP_API_VERSION` – Optional, defaults to `v21.0`
 
 2. **Database**
 

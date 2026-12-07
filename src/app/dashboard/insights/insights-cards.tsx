@@ -363,7 +363,7 @@ export function InsightsCards({
                                     });
                                   } catch {
                                     toast({
-                                      title: "Failed to send reminder",
+                                      title: "Could not open WhatsApp",
                                       variant: "destructive",
                                     });
                                   } finally {

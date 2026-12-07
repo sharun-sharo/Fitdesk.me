@@ -364,7 +364,7 @@ export function ClientsTable() {
         description: "Message ready for " + client.fullName,
       });
     } catch {
-      toast({ title: "Failed to send reminder", variant: "destructive" });
+      toast({ title: "Could not open WhatsApp", variant: "destructive" });
     } finally {
       setSendingReminderId(null);
     }

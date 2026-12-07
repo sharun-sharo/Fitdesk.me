@@ -73,7 +73,7 @@ export async function POST(
     }
     console.error("Send reminder error:", e);
     const message =
-      e instanceof Error && e.message ? e.message : "Failed to send WhatsApp message";
+      e instanceof Error && e.message ? e.message : "Could not open WhatsApp";
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }
