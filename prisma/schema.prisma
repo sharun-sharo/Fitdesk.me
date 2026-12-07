@@ -31,6 +31,7 @@ enum BillingPeriod {
 
 enum OfferingType {
   SUBSCRIPTION_PLAN
+  PERSONAL_TRAINING
   GYM_SESSION
   GROUP_SESSION
 }
@@ -97,8 +98,9 @@ model GymOffering {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
-  gym     Gym      @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  clients Client[]
+  gym                     Gym      @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  clients                 Client[] @relation("ClientSubscription")
+  personalTrainingClients Client[] @relation("ClientPersonalTraining")
 
   @@index([gymId, type])
 }
@@ -117,19 +119,22 @@ model Client {
   subscriptionEndDate   DateTime?
   subscriptionStatus    SubscriptionStatus @default(ACTIVE)
   offeringId            String?
+  personalTrainingId    String?
   totalAmount           Decimal            @default(0) @db.Decimal(10, 2)
   amountPaid            Decimal            @default(0) @db.Decimal(10, 2)
   createdAt             DateTime           @default(now())
 
-  gym      Gym             @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  offering GymOffering?   @relation(fields: [offeringId], references: [id], onDelete: SetNull)
-  payments Payment[]
-  history  ClientHistory[]
+  gym              Gym           @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  offering         GymOffering?  @relation("ClientSubscription", fields: [offeringId], references: [id], onDelete: SetNull)
+  personalTraining GymOffering?  @relation("ClientPersonalTraining", fields: [personalTrainingId], references: [id], onDelete: SetNull)
+  payments         Payment[]
+  history          ClientHistory[]
 
   @@index([gymId])
   @@index([subscriptionStatus])
   @@index([subscriptionEndDate])
   @@index([offeringId])
+  @@index([personalTrainingId])
 }
 
 model ClientHistory {

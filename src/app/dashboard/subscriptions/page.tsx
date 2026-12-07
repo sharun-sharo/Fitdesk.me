@@ -100,7 +100,8 @@ export default function SubscriptionsPage() {
   });
 
   const OFFERING_TYPE_LABELS: Record<OfferingType, string> = {
-    SUBSCRIPTION_PLAN: "Personal training",
+    SUBSCRIPTION_PLAN: "Subscription",
+    PERSONAL_TRAINING: "Personal training",
     GYM_SESSION: "Gym session",
     GROUP_SESSION: "Group session",
   };
@@ -268,7 +269,7 @@ export default function SubscriptionsPage() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Personal training or session</Label>
+                <Label>Plan or session</Label>
                 <Select
                   value={subForm.offeringId || "__none__"}
                   onValueChange={(v) => {

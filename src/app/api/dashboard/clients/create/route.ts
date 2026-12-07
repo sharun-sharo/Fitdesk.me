@@ -28,12 +28,26 @@ export async function POST(request: Request) {
         : null;
     const offering = offeringId
       ? await prisma.gymOffering.findFirst({
-          where: { id: offeringId, gymId: session.gymId },
-          select: { id: true, name: true, period: true },
+          where: { id: offeringId, gymId: session.gymId, type: "SUBSCRIPTION_PLAN" },
+          select: { id: true, name: true, period: true, price: true },
         })
       : null;
     if (offeringId && !offering) {
-      return NextResponse.json({ error: "Plan or session not found" }, { status: 400 });
+      return NextResponse.json({ error: "Subscription not found" }, { status: 400 });
+    }
+
+    const personalTrainingId =
+      typeof body.personalTrainingId === "string" && body.personalTrainingId.trim()
+        ? body.personalTrainingId.trim()
+        : null;
+    const personalTraining = personalTrainingId
+      ? await prisma.gymOffering.findFirst({
+          where: { id: personalTrainingId, gymId: session.gymId, type: "PERSONAL_TRAINING" },
+          select: { id: true, name: true, period: true, price: true },
+        })
+      : null;
+    if (personalTrainingId && !personalTraining) {
+      return NextResponse.json({ error: "Personal training not found" }, { status: 400 });
     }
 
     const gym = await prisma.gym.findUnique({
@@ -57,6 +71,7 @@ export async function POST(request: Request) {
           : null,
         subscriptionStatus: body.subscriptionStatus || "ACTIVE",
         offeringId: offering?.id ?? null,
+        personalTrainingId: personalTraining?.id ?? null,
         totalAmount: new Decimal(Number(body.totalAmount) || 0),
         amountPaid: new Decimal(Number(body.amountPaid) || 0),
       },
@@ -72,6 +87,9 @@ export async function POST(request: Request) {
               gymName: gym.name,
               planName: offering?.name ?? null,
               planPeriod: offering?.period ?? null,
+              trainingName: personalTraining?.name ?? null,
+              trainingPeriod: personalTraining?.period ?? null,
+              totalAmount: Number(client.totalAmount),
               startDate: client.subscriptionStartDate,
               endDate: client.subscriptionEndDate,
             })

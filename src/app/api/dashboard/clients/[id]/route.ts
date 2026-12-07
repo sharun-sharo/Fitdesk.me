@@ -107,6 +107,23 @@ export async function PATCH(
         data.offeringId = offering.id;
       }
     }
+    if (body.personalTrainingId !== undefined) {
+      if (body.personalTrainingId === null || body.personalTrainingId === "") {
+        data.personalTrainingId = null;
+      } else if (typeof body.personalTrainingId === "string") {
+        const training = await prisma.gymOffering.findFirst({
+          where: {
+            id: body.personalTrainingId,
+            gymId: session.gymId,
+            type: "PERSONAL_TRAINING",
+          },
+        });
+        if (!training) {
+          return NextResponse.json({ error: "Personal training not found" }, { status: 400 });
+        }
+        data.personalTrainingId = training.id;
+      }
+    }
 
     const updated = await prisma.client.update({
       where: { id },
@@ -139,6 +156,12 @@ export async function PATCH(
         ? (await prisma.gymOffering.findUnique({ where: { id: String(data.offeringId) }, select: { name: true } }))?.name
         : null;
       changes.push(`Plan: ${nextName ?? "—"}`);
+    }
+    if (data.personalTrainingId !== undefined && data.personalTrainingId !== client.personalTrainingId) {
+      const nextName = data.personalTrainingId
+        ? (await prisma.gymOffering.findUnique({ where: { id: String(data.personalTrainingId) }, select: { name: true } }))?.name
+        : null;
+      changes.push(`Personal training: ${nextName ?? "—"}`);
     }
     if (data.totalAmount !== undefined && Number(data.totalAmount) !== Number(client.totalAmount))
       changes.push(`Total amount: ₹${Number(updated.totalAmount)}`);

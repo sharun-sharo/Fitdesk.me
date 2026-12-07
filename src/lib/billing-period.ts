@@ -3,7 +3,7 @@ import { addMonths, format, parse } from "date-fns";
 export const BILLING_PERIODS = ["MONTHLY", "QUARTERLY", "HALF_YEARLY", "YEARLY"] as const;
 export type BillingPeriod = (typeof BILLING_PERIODS)[number];
 
-export const OFFERING_TYPES = ["SUBSCRIPTION_PLAN", "GYM_SESSION", "GROUP_SESSION"] as const;
+export const OFFERING_TYPES = ["SUBSCRIPTION_PLAN", "PERSONAL_TRAINING", "GYM_SESSION", "GROUP_SESSION"] as const;
 export type OfferingType = (typeof OFFERING_TYPES)[number];
 
 /** Months added to a start date for each billing period. */

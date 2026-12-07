@@ -20,7 +20,7 @@ import {
   type BillingPeriod,
   type OfferingType,
 } from "@/lib/billing-period";
-import { Dumbbell, Pencil, Trash2, Users, Wallet } from "lucide-react";
+import { Dumbbell, Pencil, Trash2, User, Users, Wallet } from "lucide-react";
 
 export type GymOffering = {
   id: string;
@@ -33,9 +33,15 @@ export type GymOffering = {
 const GROUPS: { type: OfferingType; title: string; hint: string; icon: typeof Wallet }[] = [
   {
     type: "SUBSCRIPTION_PLAN",
+    title: "Subscription plans",
+    hint: "Memberships you can assign to a client",
+    icon: Wallet,
+  },
+  {
+    type: "PERSONAL_TRAINING",
     title: "Personal training",
     hint: "One-to-one training you can assign to a client",
-    icon: Wallet,
+    icon: User,
   },
   {
     type: "GYM_SESSION",
@@ -65,6 +71,7 @@ export function OfferingsSection({
   const { toast } = useToast();
   const [drafts, setDrafts] = useState<Record<OfferingType, Draft>>({
     SUBSCRIPTION_PLAN: emptyDraft(),
+    PERSONAL_TRAINING: emptyDraft(),
     GYM_SESSION: emptyDraft(),
     GROUP_SESSION: emptyDraft(),
   });
@@ -183,7 +190,13 @@ export function OfferingsSection({
                     id={`${group.type}-name`}
                     value={draft.name}
                     onChange={(e) => setDraft(group.type, { name: e.target.value })}
-                    placeholder={group.type === "SUBSCRIPTION_PLAN" ? "Morning PT" : "Morning batch"}
+                    placeholder={
+                      group.type === "PERSONAL_TRAINING"
+                        ? "Morning PT"
+                        : group.type === "SUBSCRIPTION_PLAN"
+                          ? "Gold monthly"
+                          : "Morning batch"
+                    }
                     className="rounded-xl"
                   />
                 </div>

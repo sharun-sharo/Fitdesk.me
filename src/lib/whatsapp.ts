@@ -199,6 +199,9 @@ export type WelcomeMessageInput = {
   gymName: string;
   planName?: string | null;
   planPeriod?: string | null;
+  trainingName?: string | null;
+  trainingPeriod?: string | null;
+  totalAmount?: number | null;
   startDate?: Date | null;
   endDate?: Date | null;
 };
@@ -213,21 +216,25 @@ export function buildClientWelcomeMessage(input: WelcomeMessageInput): string {
   const start = input.startDate ? formatWhatsAppDate(input.startDate) : null;
   const end = input.endDate ? formatWhatsAppDate(input.endDate) : null;
   const plan = input.planName?.trim() ? planPhrase(input.planName, input.planPeriod) : null;
+  const training = input.trainingName?.trim()
+    ? planPhrase(input.trainingName, input.trainingPeriod)
+    : null;
+  const dates =
+    start && end ? `, from ${start} to ${end}` : start ? `, from ${start}` : end ? `, until ${end}` : "";
 
-  if (plan && start && end) {
-    lines.push(`Your plan is ${plan}, from ${start} to ${end}.`);
-  } else if (plan && start) {
-    lines.push(`Your plan is ${plan}, from ${start}.`);
-  } else if (plan && end) {
-    lines.push(`Your plan is ${plan}, until ${end}.`);
-  } else if (plan) {
-    lines.push(`Your plan is ${plan}.`);
-  } else if (start && end) {
-    lines.push(`Your membership is from ${start} to ${end}.`);
-  } else if (start) {
-    lines.push(`Your membership starts ${start}.`);
-  } else if (end) {
-    lines.push(`Your membership runs until ${end}.`);
+  if (plan) lines.push(`Your subscription is ${plan}${training ? "" : dates}.`);
+  if (training) lines.push(`Personal training is ${training}${dates}.`);
+  if (!plan && !training && dates) {
+    lines.push(`Your membership is${dates.replace(/^, /, " ")}.`);
+  }
+  if ((plan || training) && input.totalAmount != null && input.totalAmount > 0) {
+    const formatted = new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(input.totalAmount);
+    lines.push(`Total ${formatted}.`);
   }
 
   lines.push("Welcome. You can reply on WhatsApp anytime.");
