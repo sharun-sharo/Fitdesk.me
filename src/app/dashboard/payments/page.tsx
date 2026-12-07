@@ -63,8 +63,32 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import {
+  BILLING_PERIOD_LABELS,
+  type BillingPeriod,
+  type OfferingType,
+} from "@/lib/billing-period";
 
-type ClientOption = { id: string; fullName: string; phone: string | null };
+type ClientOption = {
+  id: string;
+  fullName: string;
+  phone: string | null;
+  offeringId: string | null;
+};
+
+type OfferingOption = {
+  id: string;
+  name: string;
+  type: OfferingType;
+  period: BillingPeriod;
+  price: number;
+};
+
+const OFFERING_TYPE_LABELS: Record<OfferingType, string> = {
+  SUBSCRIPTION_PLAN: "Plan",
+  GYM_SESSION: "Gym session",
+  GROUP_SESSION: "Group session",
+};
 type PaymentRow = {
   id: string;
   clientId: string;
@@ -139,12 +163,15 @@ export default function PaymentsPage() {
     pendingPayments: number;
   } | null>(null);
   const [clients, setClients] = useState<ClientOption[]>([]);
+  const [offerings, setOfferings] = useState<OfferingOption[]>([]);
+  const offeringChosenByOwner = useRef(false);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [datePreset, setDatePreset] = useState<DatePreset>("all");
   const [recordOpen, setRecordOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formClientId, setFormClientId] = useState("");
+  const [formOfferingId, setFormOfferingId] = useState("");
   const [clientSearchQuery, setClientSearchQuery] = useState("");
   const [clientDropdownOpen, setClientDropdownOpen] = useState(false);
   const [formAmount, setFormAmount] = useState("");
@@ -223,14 +250,47 @@ export default function PaymentsPage() {
       if (!res.ok) return;
       const data = await res.json();
       setClients(
-        (data.items ?? []).map((c: { id: string; fullName: string; phone?: string | null }) => ({
-          id: c.id,
-          fullName: c.fullName,
-          phone: c.phone ?? null,
-        }))
+        (data.items ?? []).map(
+          (c: { id: string; fullName: string; phone?: string | null; offeringId?: string | null }) => ({
+            id: c.id,
+            fullName: c.fullName,
+            phone: c.phone ?? null,
+            offeringId: c.offeringId ?? null,
+          })
+        )
       );
     })();
   }, []);
+
+  useEffect(() => {
+    (async () => {
+      const res = await fetch("/api/dashboard/offerings");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.offerings)) setOfferings(data.offerings);
+    })();
+  }, []);
+
+  function applyClientOffering(clientId: string) {
+    if (offeringChosenByOwner.current) return;
+    const client = clients.find((c) => c.id === clientId);
+    const offering = client?.offeringId
+      ? offerings.find((o) => o.id === client.offeringId)
+      : undefined;
+    if (!offering) {
+      setFormOfferingId("");
+      return;
+    }
+    setFormOfferingId(offering.id);
+    setFormAmount(String(offering.price));
+  }
+
+  useEffect(() => {
+    if (!recordOpen || !formClientId) return;
+    applyClientOffering(formClientId);
+    // Re-apply when the client list or offerings arrive after the dialog opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recordOpen, formClientId, clients, offerings]);
 
   useEffect(() => {
     (async () => {
@@ -325,6 +385,8 @@ export default function PaymentsPage() {
       toast({ title: "Success", description: "Payment recorded" });
       setRecordOpen(false);
       setFormClientId("");
+      setFormOfferingId("");
+      offeringChosenByOwner.current = false;
       setFormAmount("");
       setFormDate(new Date().toISOString().slice(0, 10));
       setFormMethod("");
@@ -474,6 +536,7 @@ export default function PaymentsPage() {
                               onSelect={() => {
                                 setFormClientId(c.id);
                                 setClientDropdownOpen(false);
+                                applyClientOffering(c.id);
                               }}
                               className="cursor-pointer flex items-center gap-2"
                             >
@@ -492,6 +555,34 @@ export default function PaymentsPage() {
                       </div>
                     </DropdownMenuContent>
                   </DropdownMenu>
+                </div>
+                <div>
+                  <Label>Subscription</Label>
+                  <Select
+                    value={formOfferingId || "__none__"}
+                    onValueChange={(v) => {
+                      offeringChosenByOwner.current = true;
+                      if (v === "__none__") {
+                        setFormOfferingId("");
+                        return;
+                      }
+                      setFormOfferingId(v);
+                      const plan = offerings.find((o) => o.id === v);
+                      if (plan) setFormAmount(String(plan.price));
+                    }}
+                  >
+                    <SelectTrigger className="rounded-xl mt-1">
+                      <SelectValue placeholder="None" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">None</SelectItem>
+                      {offerings.map((plan) => (
+                        <SelectItem key={plan.id} value={plan.id}>
+                          {plan.name} · {OFFERING_TYPE_LABELS[plan.type]} · {BILLING_PERIOD_LABELS[plan.period]} · {formatCurrency(plan.price)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div>
                   <Label>Amount (₹)</Label>
