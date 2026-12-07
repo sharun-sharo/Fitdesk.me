@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionOrThrow } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Decimal } from "@prisma/client/runtime/library";
-import { buildClientWelcomeMessage, whatsappMeUrl } from "@/lib/whatsapp";
+import { buildClientWelcomeMessage, sendWhatsApp } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
 
     const gym = await prisma.gym.findUnique({
       where: { id: session.gymId },
-      select: { name: true, whatsappNumber: true },
+      select: { name: true },
     });
 
     const client = await prisma.client.create({
@@ -78,29 +78,35 @@ export async function POST(request: Request) {
     });
 
     const phone = client.phone?.trim();
-    const whatsappLink =
-      phone && gym?.whatsappNumber
-        ? whatsappMeUrl(
-            phone,
-            buildClientWelcomeMessage({
-              fullName: client.fullName,
-              gymName: gym.name,
-              planName: offering?.name ?? null,
-              planPeriod: offering?.period ?? null,
-              trainingName: personalTraining?.name ?? null,
-              trainingPeriod: personalTraining?.period ?? null,
-              totalAmount: Number(client.totalAmount),
-              startDate: client.subscriptionStartDate,
-              endDate: client.subscriptionEndDate,
-            })
-          )
-        : null;
+    let whatsappError: string | null = null;
+    if (phone && gym) {
+      try {
+        await sendWhatsApp({
+          to: phone,
+          body: buildClientWelcomeMessage({
+            fullName: client.fullName,
+            gymName: gym.name,
+            planName: offering?.name ?? null,
+            planPeriod: offering?.period ?? null,
+            trainingName: personalTraining?.name ?? null,
+            trainingPeriod: personalTraining?.period ?? null,
+            totalAmount: Number(client.totalAmount),
+            startDate: client.subscriptionStartDate,
+            endDate: client.subscriptionEndDate,
+          }),
+        });
+      } catch (err) {
+        whatsappError =
+          err instanceof Error && err.message ? err.message : "Could not send the welcome WhatsApp";
+        console.error("Welcome WhatsApp failed:", whatsappError);
+      }
+    }
 
     return NextResponse.json({
       ...client,
       totalAmount: Number(client.totalAmount),
       amountPaid: Number(client.amountPaid),
-      whatsappLink,
+      whatsappError,
     });
   } catch (e) {
     if (e instanceof Error && e.message === "Unauthorized") {

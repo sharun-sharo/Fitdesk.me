@@ -142,8 +142,12 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
         return;
       }
       toast({ title: "Client added", variant: "success" });
-      if (data.whatsappLink) {
-        window.open(data.whatsappLink, "_blank", "noopener,noreferrer");
+      if (data.whatsappError) {
+        toast({
+          title: "Welcome WhatsApp failed",
+          description: data.whatsappError,
+          variant: "destructive",
+        });
       }
       setForm(defaultForm);
       onOpenChange(false);

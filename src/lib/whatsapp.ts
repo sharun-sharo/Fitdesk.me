@@ -74,11 +74,6 @@ export type SendWhatsAppOptions = {
   body: string;
 };
 
-/** wa.me link with the message filled in, used when no server sender is configured. */
-export function whatsappMeUrl(phone: string, body: string): string {
-  return `https://wa.me/${toWhatsAppRecipient(phone)}?text=${encodeURIComponent(body)}`;
-}
-
 export async function sendWhatsApp({ to, body }: SendWhatsAppOptions): Promise<{ id: string }> {
   const transport = whatsappTransport();
   if (!transport) throw new WhatsAppNotConfiguredError();
