@@ -21,10 +21,30 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import {
+  BILLING_PERIOD_LABELS,
+  endDateForPeriod,
+  todayYmd,
+  type BillingPeriod,
+  type OfferingType,
+} from "@/lib/billing-period";
 
 type Props = { open: boolean; onOpenChange: (open: boolean) => void };
 
 type SubscriptionStatusOption = "ACTIVE" | "EXPIRED" | "CANCELLED";
+
+type OfferingOption = {
+  id: string;
+  name: string;
+  type: OfferingType;
+  period: BillingPeriod;
+};
+
+const OFFERING_TYPE_LABELS: Record<OfferingType, string> = {
+  SUBSCRIPTION_PLAN: "Plan",
+  GYM_SESSION: "Gym session",
+  GROUP_SESSION: "Group session",
+};
 
 const defaultForm = {
   fullName: "",
@@ -32,6 +52,7 @@ const defaultForm = {
   email: "",
   address: "",
   dateOfBirth: "",
+  offeringId: "",
   subscriptionStartDate: "",
   subscriptionEndDate: "",
   subscriptionStatus: "ACTIVE" as SubscriptionStatusOption,
@@ -43,11 +64,46 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
   const [form, setForm] = useState(defaultForm);
   const [loading, setLoading] = useState(false);
   const [endDatePickerOpen, setEndDatePickerOpen] = useState(false);
+  const [offerings, setOfferings] = useState<OfferingOption[]>([]);
   const { toast } = useToast();
 
   useEffect(() => {
     if (open) setEndDatePickerOpen(false);
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    fetch("/api/dashboard/offerings")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data || !Array.isArray(data.offerings)) return;
+        setOfferings(data.offerings);
+      })
+      .catch(() => {
+        if (!cancelled) setOfferings([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
+  function applySubscription(offeringId: string) {
+    const plan = offerings.find((p) => p.id === offeringId);
+    if (!plan) {
+      setForm((f) => ({ ...f, offeringId: "" }));
+      return;
+    }
+    setForm((f) => {
+      const start = f.subscriptionStartDate || todayYmd();
+      return {
+        ...f,
+        offeringId: plan.id,
+        subscriptionStartDate: start,
+        subscriptionEndDate: endDateForPeriod(start, plan.period),
+      };
+    });
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -66,6 +122,7 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
           email: form.email.trim() || null,
           address: form.address.trim() || null,
           dateOfBirth: form.dateOfBirth || null,
+          offeringId: form.offeringId || null,
           subscriptionStartDate: form.subscriptionStartDate || null,
           subscriptionEndDate: form.subscriptionEndDate || null,
           subscriptionStatus: form.subscriptionStatus,
@@ -78,7 +135,18 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
         toast({ title: data.error || "Failed to add client", variant: "destructive" });
         return;
       }
-      toast({ title: "Client added", variant: "success" });
+      toast({
+        title: "Client added",
+        description: data.whatsappSent ? "Welcome message sent on WhatsApp." : undefined,
+        variant: "success",
+      });
+      if (data.whatsappError) {
+        toast({
+          title: "WhatsApp not sent",
+          description: data.whatsappError,
+          variant: "destructive",
+        });
+      }
       setForm(defaultForm);
       onOpenChange(false);
       window.dispatchEvent(new CustomEvent("clients-refresh"));
@@ -150,16 +218,47 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
               dateOfBirthMode
             />
           </div>
+          <div className="grid gap-2">
+            <Label>Subscription</Label>
+            <Select
+              value={form.offeringId || "__none__"}
+              onValueChange={(v) => {
+                if (v === "__none__") {
+                  setForm((f) => ({ ...f, offeringId: "" }));
+                  return;
+                }
+                applySubscription(v);
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="None" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">None</SelectItem>
+                {offerings.map((plan) => (
+                  <SelectItem key={plan.id} value={plan.id}>
+                    {plan.name} · {OFFERING_TYPE_LABELS[plan.type]} · {BILLING_PERIOD_LABELS[plan.period]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
               <Label htmlFor="subStart">Subscription Start</Label>
               <DatePickerField
                 value={form.subscriptionStartDate || undefined}
                 onChange={(d) => {
-                  setForm((f) => ({
-                    ...f,
-                    subscriptionStartDate: d ? formatDateFns(d, "yyyy-MM-dd") : "",
-                  }));
+                  const start = d ? formatDateFns(d, "yyyy-MM-dd") : "";
+                  setForm((f) => {
+                    const plan = offerings.find((p) => p.id === f.offeringId);
+                    return {
+                      ...f,
+                      subscriptionStartDate: start,
+                      subscriptionEndDate:
+                        start && plan ? endDateForPeriod(start, plan.period) : f.subscriptionEndDate,
+                    };
+                  });
                   if (d) setTimeout(() => setEndDatePickerOpen(true), 0);
                 }}
                 placeholder="mm/dd/yyyy"

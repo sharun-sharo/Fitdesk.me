@@ -356,7 +356,7 @@ export function InsightsCards({
                                     }
                                     toast({
                                       title: "Reminder sent",
-                                      description: "SMS reminder sent to " + c.fullName,
+                                      description: "WhatsApp message sent to " + c.fullName,
                                     });
                                   } catch {
                                     toast({

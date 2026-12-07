@@ -337,7 +337,7 @@ export function ClientsTable() {
     if (!client.phone?.trim()) {
       toast({
         title: "No phone number",
-        description: "Add a phone number to send SMS reminder.",
+        description: "Add a phone number to send a WhatsApp message.",
         variant: "destructive",
       });
       return;
@@ -358,7 +358,7 @@ export function ClientsTable() {
       }
       toast({
         title: "Reminder sent",
-        description: "SMS reminder sent to " + client.fullName,
+        description: "WhatsApp message sent to " + client.fullName,
       });
     } catch {
       toast({ title: "Failed to send reminder", variant: "destructive" });

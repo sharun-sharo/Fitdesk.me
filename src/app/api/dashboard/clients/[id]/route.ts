@@ -99,11 +99,10 @@ export async function PATCH(
           where: {
             id: body.offeringId,
             gymId: session.gymId,
-            type: "SUBSCRIPTION_PLAN",
           },
         });
         if (!offering) {
-          return NextResponse.json({ error: "Subscription plan not found" }, { status: 400 });
+          return NextResponse.json({ error: "Plan or session not found" }, { status: 400 });
         }
         data.offeringId = offering.id;
       }

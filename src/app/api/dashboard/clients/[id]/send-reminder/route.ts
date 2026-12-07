@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { getSessionOrThrow } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { sendSms } from "@/lib/twilio-whatsapp";
 import { getEffectiveSubscriptionStatus } from "@/lib/utils";
+import {
+  buildRenewalReminderMessage,
+  sendWhatsApp,
+  WhatsAppNotConfiguredError,
+} from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +24,14 @@ export async function POST(
 
     const client = await prisma.client.findFirst({
       where: { id, gymId: session.gymId },
-      select: { id: true, fullName: true, phone: true, subscriptionStatus: true, subscriptionEndDate: true },
+      select: {
+        id: true,
+        fullName: true,
+        phone: true,
+        subscriptionStatus: true,
+        subscriptionEndDate: true,
+        gym: { select: { name: true } },
+      },
     });
 
     if (!client) {
@@ -43,7 +54,7 @@ export async function POST(
 
     if (effectiveStatus !== "EXPIRED" && !expiringSoon) {
       return NextResponse.json(
-        { error: "Send reminder is only for expired or expiring-soon subscriptions" },
+        { error: "Send message is only for expired or expiring-soon subscriptions" },
         { status: 400 }
       );
     }
@@ -51,31 +62,27 @@ export async function POST(
     const phone = client.phone?.trim();
     if (!phone) {
       return NextResponse.json(
-        { error: "Client has no phone number. Add a phone number to send SMS reminder." },
+        { error: "Client has no phone number. Add a phone number to send a WhatsApp message." },
         { status: 400 }
       );
     }
 
-    const message = `Hi ${client.fullName}, your gym membership at our facility is due for renewal. Please visit us or contact us to renew your subscription.`;
-
-    await sendSms({
+    await sendWhatsApp({
       to: phone,
-      body: message,
+      body: buildRenewalReminderMessage(client.fullName, client.gym.name),
     });
 
-    return NextResponse.json({ success: true, message: "SMS reminder sent" });
+    return NextResponse.json({ success: true, message: "WhatsApp message sent" });
   } catch (e) {
     if (e instanceof Error && e.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    if (e instanceof WhatsAppNotConfiguredError) {
+      return NextResponse.json({ error: e.message }, { status: 503 });
+    }
     console.error("Send reminder error:", e);
     const message =
-      e instanceof Error && e.message
-        ? e.message
-        : "Failed to send SMS reminder. Check Twilio configuration.";
-    return NextResponse.json(
-      { error: message },
-      { status: 500 }
-    );
+      e instanceof Error && e.message ? e.message : "Failed to send WhatsApp message";
+    return NextResponse.json({ error: message }, { status: 502 });
   }
 }
