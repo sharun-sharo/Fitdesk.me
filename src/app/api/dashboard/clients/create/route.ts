@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { getSessionOrThrow } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Decimal } from "@prisma/client/runtime/library";
-import { buildClientWelcomeMessage, sendWhatsApp } from "@/lib/whatsapp";
+import {
+  buildClientWelcomeMessage,
+  sendWhatsApp,
+  whatsappMeUrl,
+  WhatsAppNotConfiguredError,
+} from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
 
@@ -64,27 +69,30 @@ export async function POST(request: Request) {
 
     let whatsappSent = false;
     let whatsappError: string | null = null;
+    let whatsappLink: string | null = null;
     const phone = client.phone?.trim();
     if (phone) {
+      const welcome = buildClientWelcomeMessage({
+        fullName: client.fullName,
+        gymName: gym?.name ?? "",
+        planName: offering?.name ?? null,
+        planPeriod: offering?.period ?? null,
+        startDate: client.subscriptionStartDate,
+        endDate: client.subscriptionEndDate,
+      });
       try {
-        await sendWhatsApp({
-          to: phone,
-          body: buildClientWelcomeMessage({
-            fullName: client.fullName,
-            gymName: gym?.name ?? "",
-            planName: offering?.name ?? null,
-            planPeriod: offering?.period ?? null,
-            startDate: client.subscriptionStartDate,
-            endDate: client.subscriptionEndDate,
-          }),
-        });
+        await sendWhatsApp({ to: phone, body: welcome });
         whatsappSent = true;
       } catch (err) {
-        console.error("Welcome WhatsApp failed:", err);
-        whatsappError =
-          err instanceof Error && err.message
-            ? err.message
-            : "Failed to send WhatsApp message";
+        if (err instanceof WhatsAppNotConfiguredError) {
+          whatsappLink = whatsappMeUrl(phone, welcome);
+        } else {
+          console.error("Welcome WhatsApp failed:", err);
+          whatsappError =
+            err instanceof Error && err.message
+              ? err.message
+              : "Failed to send WhatsApp message";
+        }
       }
     }
 
@@ -94,6 +102,7 @@ export async function POST(request: Request) {
       amountPaid: Number(client.amountPaid),
       whatsappSent,
       whatsappError,
+      whatsappLink,
     });
   } catch (e) {
     if (e instanceof Error && e.message === "Unauthorized") {

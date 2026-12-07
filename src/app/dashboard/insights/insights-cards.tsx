@@ -354,6 +354,14 @@ export function InsightsCards({
                                       });
                                       return;
                                     }
+                                    if (data.fallback && data.url) {
+                                      window.open(data.url, "_blank", "noopener,noreferrer");
+                                      toast({
+                                        title: "WhatsApp opened",
+                                        description: "Message ready to send to " + c.fullName,
+                                      });
+                                      return;
+                                    }
                                     toast({
                                       title: "Reminder sent",
                                       description: "WhatsApp message sent to " + c.fullName,

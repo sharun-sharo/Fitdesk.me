@@ -5,6 +5,7 @@ import { getEffectiveSubscriptionStatus } from "@/lib/utils";
 import {
   buildRenewalReminderMessage,
   sendWhatsApp,
+  whatsappMeUrl,
   WhatsAppNotConfiguredError,
 } from "@/lib/whatsapp";
 
@@ -67,18 +68,24 @@ export async function POST(
       );
     }
 
-    await sendWhatsApp({
-      to: phone,
-      body: buildRenewalReminderMessage(client.fullName, client.gym.name),
-    });
+    const body = buildRenewalReminderMessage(client.fullName, client.gym.name);
+    try {
+      await sendWhatsApp({ to: phone, body });
+    } catch (err) {
+      if (err instanceof WhatsAppNotConfiguredError) {
+        return NextResponse.json({
+          success: true,
+          fallback: true,
+          url: whatsappMeUrl(phone, body),
+        });
+      }
+      throw err;
+    }
 
     return NextResponse.json({ success: true, message: "WhatsApp message sent" });
   } catch (e) {
     if (e instanceof Error && e.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    if (e instanceof WhatsAppNotConfiguredError) {
-      return NextResponse.json({ error: e.message }, { status: 503 });
     }
     console.error("Send reminder error:", e);
     const message =

@@ -142,7 +142,9 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
         description: data.whatsappSent ? "Welcome message sent on WhatsApp." : undefined,
         variant: "success",
       });
-      if (data.whatsappError) {
+      if (data.whatsappLink) {
+        window.open(data.whatsappLink, "_blank", "noopener,noreferrer");
+      } else if (data.whatsappError) {
         toast({
           title: "WhatsApp not sent",
           description: data.whatsappError,

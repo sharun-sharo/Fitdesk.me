@@ -2,12 +2,42 @@ import { BILLING_PERIOD_LABELS, isBillingPeriod } from "@/lib/billing-period";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** Thrown when WHATSAPP_TOKEN or WHATSAPP_PHONE_NUMBER_ID is missing. */
+/** Thrown when neither Meta nor Twilio can send a WhatsApp message. */
 export class WhatsAppNotConfiguredError extends Error {
   constructor() {
     super("WhatsApp is not configured");
     this.name = "WhatsAppNotConfiguredError";
   }
+}
+
+type WhatsAppTransport = "meta" | "twilio";
+
+function metaReady(): boolean {
+  return !!(process.env.WHATSAPP_TOKEN?.trim() && process.env.WHATSAPP_PHONE_NUMBER_ID?.trim());
+}
+
+/** WhatsApp sender address. Prefers TWILIO_WHATSAPP_FROM, otherwise the configured Twilio from number. */
+function twilioWhatsAppFrom(): string | null {
+  const raw = process.env.TWILIO_WHATSAPP_FROM?.trim() || process.env.TWILIO_SMS_FROM?.trim();
+  if (!raw) return null;
+  if (raw.startsWith("whatsapp:")) return raw;
+  const e164 = raw.startsWith("+") ? `+${raw.replace(/\D/g, "")}` : toE164(raw);
+  return `whatsapp:${e164}`;
+}
+
+function twilioReady(): boolean {
+  return !!(
+    process.env.TWILIO_ACCOUNT_SID?.trim() &&
+    process.env.TWILIO_AUTH_TOKEN?.trim() &&
+    twilioWhatsAppFrom()
+  );
+}
+
+/** Meta Cloud API when both Meta vars are set; otherwise Twilio when its account and from-number are set. */
+export function whatsappTransport(): WhatsAppTransport | null {
+  if (metaReady()) return "meta";
+  if (twilioReady()) return "twilio";
+  return null;
 }
 
 /**
@@ -34,14 +64,19 @@ export type SendWhatsAppOptions = {
   body: string;
 };
 
-export async function sendWhatsApp({ to, body }: SendWhatsAppOptions): Promise<{ id: string }> {
-  const token = process.env.WHATSAPP_TOKEN?.trim();
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
-  const version = process.env.WHATSAPP_API_VERSION?.trim() || "v21.0";
+/** wa.me link with the message filled in, used when no server sender is configured. */
+export function whatsappMeUrl(phone: string, body: string): string {
+  return `https://wa.me/${toWhatsAppRecipient(phone)}?text=${encodeURIComponent(body)}`;
+}
 
-  if (!token || !phoneNumberId) {
-    throw new WhatsAppNotConfiguredError();
-  }
+export async function sendWhatsApp({ to, body }: SendWhatsAppOptions): Promise<{ id: string }> {
+  const transport = whatsappTransport();
+  if (!transport) throw new WhatsAppNotConfiguredError();
+  if (transport === "twilio") return sendViaTwilio({ to, body });
+
+  const token = process.env.WHATSAPP_TOKEN!.trim();
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID!.trim();
+  const version = process.env.WHATSAPP_API_VERSION?.trim() || "v21.0";
 
   const recipient = toWhatsAppRecipient(to);
   if (recipient.length < 8) {
@@ -87,6 +122,48 @@ export async function sendWhatsApp({ to, body }: SendWhatsAppOptions): Promise<{
   }
 
   return { id: data.messages?.[0]?.id ?? "" };
+}
+
+async function sendViaTwilio({ to, body }: SendWhatsAppOptions): Promise<{ id: string }> {
+  const accountSid = process.env.TWILIO_ACCOUNT_SID!.trim();
+  const authToken = process.env.TWILIO_AUTH_TOKEN!.trim();
+  const from = twilioWhatsAppFrom();
+  if (!from) throw new WhatsAppNotConfiguredError();
+
+  const toNumber = toE164(to);
+  if (toNumber.replace(/\D/g, "").length < 8) {
+    throw new Error("Client phone number is not valid for WhatsApp");
+  }
+
+  const params = new URLSearchParams();
+  params.set("To", `whatsapp:${toNumber}`);
+  params.set("From", from);
+  params.set("Body", body);
+
+  const url = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`;
+  const auth = Buffer.from(`${accountSid}:${authToken}`).toString("base64");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${auth}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: params.toString(),
+  });
+
+  const text = await res.text();
+  let data: { sid?: string; message?: string; error_message?: string } = {};
+  try {
+    data = JSON.parse(text);
+  } catch {
+    // non-JSON response
+  }
+  if (!res.ok) {
+    const msg = data.message || data.error_message || "WhatsApp request failed";
+    console.error("Twilio WhatsApp error:", res.status, msg);
+    throw new Error(msg);
+  }
+  return { id: data.sid ?? "" };
 }
 
 function firstName(fullName: string): string {
