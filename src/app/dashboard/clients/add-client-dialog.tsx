@@ -43,6 +43,11 @@ type OfferingOption = {
   price: number;
 };
 
+type CreatedClient = {
+  name: string;
+  whatsappUrl: string | null;
+};
+
 const defaultForm = {
   fullName: "",
   phone: "",
@@ -68,6 +73,7 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
   const [loading, setLoading] = useState(false);
   const [endDatePickerOpen, setEndDatePickerOpen] = useState(false);
   const [offerings, setOfferings] = useState<OfferingOption[]>([]);
+  const [created, setCreated] = useState<CreatedClient | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -141,13 +147,14 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
         toast({ title: data.error || "Failed to add client", variant: "destructive" });
         return;
       }
-      toast({ title: "Client added", variant: "success" });
-      if (data.whatsappUrl) {
-        window.open(data.whatsappUrl, "_blank", "noopener,noreferrer");
-      }
+      const name = form.fullName.trim();
       setForm(defaultForm);
       onOpenChange(false);
       window.dispatchEvent(new CustomEvent("clients-refresh"));
+      setCreated({
+        name,
+        whatsappUrl: typeof data.whatsappUrl === "string" && data.whatsappUrl ? data.whatsappUrl : null,
+      });
     } catch {
       toast({ title: "Something went wrong", variant: "destructive" });
     } finally {
@@ -155,7 +162,17 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
     }
   }
 
+  function sendWelcome() {
+    if (!created?.whatsappUrl) {
+      toast({ title: "This client has no phone number", variant: "destructive" });
+      return;
+    }
+    window.open(created.whatsappUrl, "_blank", "noopener,noreferrer");
+    setCreated(null);
+  }
+
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
@@ -348,5 +365,26 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
         </form>
       </DialogContent>
     </Dialog>
+    <Dialog open={created != null} onOpenChange={(next) => { if (!next) setCreated(null); }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>
+            {created ? `${created.name} created successfully` : "Client created successfully"}
+          </DialogTitle>
+        </DialogHeader>
+        {!created?.whatsappUrl ? (
+          <p className="text-sm text-muted-foreground">This client has no phone number.</p>
+        ) : null}
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => setCreated(null)}>
+            Close
+          </Button>
+          <Button type="button" className="h-auto whitespace-normal" disabled={!created?.whatsappUrl} onClick={sendWelcome}>
+            Send WhatsApp welcome message
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }

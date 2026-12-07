@@ -97,9 +97,15 @@ export async function POST(request: Request) {
             buildClientWelcomeMessage({
               fullName: client.fullName,
               gymName: gym.name,
-              plans: plans.map((plan) => ({ name: plan.name, period: plan.period })),
+              plans: plans.map((plan) => ({
+                name: plan.name,
+                type: plan.type,
+                period: plan.period,
+                price: plan.price,
+              })),
               trainingName: personalTrainer?.name ?? null,
               trainingPeriod: personalTrainer?.period ?? null,
+              trainingPrice: personalTrainer ? Number(personalTrainer.price) : null,
               totalAmount: Number(client.totalAmount),
               startDate: client.subscriptionStartDate,
               endDate: client.subscriptionEndDate,

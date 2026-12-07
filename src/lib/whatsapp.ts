@@ -1,4 +1,6 @@
 import { BILLING_PERIOD_LABELS, isBillingPeriod } from "@/lib/billing-period";
+import { planTypeLabel } from "@/lib/plan-selection";
+import { formatCurrency } from "@/lib/utils";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -54,63 +56,83 @@ function planPhrase(planName: string, planPeriod?: string | null): string {
   return `${name} ${label}`;
 }
 
+export type WelcomePlan = {
+  name: string;
+  type?: string | null;
+  period?: string | null;
+  price?: number | null;
+};
+
 export type WelcomeMessageInput = {
   fullName: string;
   gymName: string;
   planName?: string | null;
   planPeriod?: string | null;
-  plans?: { name: string; period?: string | null }[] | null;
+  plans?: WelcomePlan[] | null;
   trainingName?: string | null;
   trainingPeriod?: string | null;
+  trainingPrice?: number | null;
   totalAmount?: number | null;
   startDate?: Date | null;
   endDate?: Date | null;
 };
 
+function detailLine(parts: Array<string | null | undefined>): string {
+  return parts.map((part) => part?.trim()).filter(Boolean).join(" · ");
+}
+
 /**
- * "Hey Neha, you joined FitDesk Gym. Your Gym Subscription is Gold Monthly, from 7 Dec 2026 to 7 Jan 2027. Welcome. You can reply on WhatsApp anytime."
- * Gym Subscription, Personal Trainer, and dates are included only when they were set.
+ * Welcome text for the gym owner to send on WhatsApp.
+ * Each subscription includes name, type, period, and price when those were set.
  */
 export function buildClientWelcomeMessage(input: WelcomeMessageInput): string {
   const gym = input.gymName.trim() || "the gym";
-  const lines = [`Hey ${firstName(input.fullName)}, you joined ${gym}.`];
+  const name = input.fullName.trim() || "there";
+  const lines = [`Hey ${name}, you joined ${gym}.`];
+  const namedPlans = (input.plans ?? []).filter((plan) => plan.name?.trim());
+
+  if (namedPlans.length > 0) {
+    lines.push("Your subscriptions:");
+    for (const plan of namedPlans) {
+      lines.push(
+        detailLine([
+          plan.name,
+          plan.type ? planTypeLabel(plan.type) : null,
+          plan.period && isBillingPeriod(plan.period) ? BILLING_PERIOD_LABELS[plan.period] : plan.period,
+          plan.price != null && Number.isFinite(plan.price) ? formatCurrency(plan.price) : null,
+        ])
+      );
+    }
+  } else if (input.planName?.trim()) {
+    lines.push(`Your subscription is ${planPhrase(input.planName, input.planPeriod)}.`);
+  }
+
+  if (input.trainingName?.trim()) {
+    lines.push(
+      `Personal Trainer: ${detailLine([
+        input.trainingName,
+        input.trainingPeriod && isBillingPeriod(input.trainingPeriod)
+          ? BILLING_PERIOD_LABELS[input.trainingPeriod]
+          : input.trainingPeriod,
+        input.trainingPrice != null && Number.isFinite(input.trainingPrice)
+          ? formatCurrency(input.trainingPrice)
+          : null,
+      ])}`
+    );
+  }
+
   const start = input.startDate ? formatWhatsAppDate(input.startDate) : null;
   const end = input.endDate ? formatWhatsAppDate(input.endDate) : null;
-  const namedPlans = (input.plans ?? [])
-    .map((plan) => planPhrase(plan.name, plan.period))
-    .filter(Boolean);
-  const plan =
-    namedPlans.length > 0
-      ? namedPlans.join(", ")
-      : input.planName?.trim()
-        ? planPhrase(input.planName, input.planPeriod)
-        : null;
-  const training = input.trainingName?.trim()
-    ? planPhrase(input.trainingName, input.trainingPeriod)
-    : null;
-  const dates =
-    start && end ? `, from ${start} to ${end}` : start ? `, from ${start}` : end ? `, until ${end}` : "";
+  if (start && end) lines.push(`From ${start} to ${end}.`);
+  else if (start) lines.push(`From ${start}.`);
+  else if (end) lines.push(`Until ${end}.`);
 
-  if (plan) {
-    const label = namedPlans.length > 1 ? "Your plans are" : "Your subscription is";
-    lines.push(`${label} ${plan}${dates}.`);
-  }
-  if (training) lines.push(`Personal Trainer is ${training}${plan ? "" : dates}.`);
-  if (!plan && !training && dates) {
-    lines.push(`Your membership is${dates.replace(/^, /, " ")}.`);
-  }
-  if ((plan || training) && input.totalAmount != null && input.totalAmount > 0) {
-    const formatted = new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(input.totalAmount);
-    lines.push(`Total ${formatted}.`);
+  if (input.totalAmount != null && input.totalAmount > 0) {
+    lines.push(`Total ${formatCurrency(input.totalAmount)}.`);
   }
 
   lines.push("Welcome. You can reply on WhatsApp anytime.");
-  return lines.join(" ");
+  return lines.join("\n");
 }
 
 export function buildRenewalReminderMessage(fullName: string, gymName: string): string {
