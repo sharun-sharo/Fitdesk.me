@@ -38,6 +38,7 @@ type OfferingOption = {
   name: string;
   type: OfferingType;
   period: BillingPeriod;
+  price: number;
 };
 
 const OFFERING_TYPE_LABELS: Record<OfferingType, string> = {
@@ -101,6 +102,7 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
         offeringId: plan.id,
         subscriptionStartDate: start,
         subscriptionEndDate: endDateForPeriod(start, plan.period),
+        totalAmount: Number.isFinite(plan.price) ? String(plan.price) : f.totalAmount,
       };
     });
   }
@@ -224,7 +226,7 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
               value={form.offeringId || "__none__"}
               onValueChange={(v) => {
                 if (v === "__none__") {
-                  setForm((f) => ({ ...f, offeringId: "" }));
+                  setForm((f) => ({ ...f, offeringId: "", totalAmount: "" }));
                   return;
                 }
                 applySubscription(v);
