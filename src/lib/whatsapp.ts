@@ -10,19 +10,34 @@ export class WhatsAppNotConfiguredError extends Error {
   }
 }
 
+/** Twilio account exists, but no WhatsApp-enabled From channel is configured. */
+export class WhatsAppSenderNotEnabledError extends Error {
+  constructor() {
+    super("WhatsApp sender is not enabled on the Twilio account.");
+    this.name = "WhatsAppSenderNotEnabledError";
+  }
+}
+
 type WhatsAppTransport = "meta" | "twilio";
 
 function metaReady(): boolean {
   return !!(process.env.WHATSAPP_TOKEN?.trim() && process.env.WHATSAPP_PHONE_NUMBER_ID?.trim());
 }
 
-/** WhatsApp sender address. Prefers TWILIO_WHATSAPP_FROM, otherwise the configured Twilio from number. */
+/**
+ * WhatsApp From address. Only TWILIO_WHATSAPP_FROM is used.
+ * TWILIO_SMS_FROM is an SMS number and Twilio rejects it as a WhatsApp channel.
+ */
 function twilioWhatsAppFrom(): string | null {
-  const raw = process.env.TWILIO_WHATSAPP_FROM?.trim() || process.env.TWILIO_SMS_FROM?.trim();
+  const raw = process.env.TWILIO_WHATSAPP_FROM?.trim();
   if (!raw) return null;
-  if (raw.startsWith("whatsapp:")) return raw;
+  if (raw.startsWith("whatsapp:")) return raw.replace(/\s/g, "");
   const e164 = raw.startsWith("+") ? `+${raw.replace(/\D/g, "")}` : toE164(raw);
   return `whatsapp:${e164}`;
+}
+
+function twilioAccountReady(): boolean {
+  return !!(process.env.TWILIO_ACCOUNT_SID?.trim() && process.env.TWILIO_AUTH_TOKEN?.trim());
 }
 
 function twilioReady(): boolean {
@@ -33,7 +48,7 @@ function twilioReady(): boolean {
   );
 }
 
-/** Meta Cloud API when both Meta vars are set; otherwise Twilio when its account and from-number are set. */
+/** Meta Cloud API when both Meta vars are set; otherwise Twilio when a WhatsApp From channel is set. */
 export function whatsappTransport(): WhatsAppTransport | null {
   if (metaReady()) return "meta";
   if (twilioReady()) return "twilio";
@@ -74,10 +89,23 @@ export type SendWhatsAppOptions = {
   body: string;
 };
 
+function friendlyWhatsAppError(message: string): Error {
+  if (/could not find a channel/i.test(message) && /from address/i.test(message)) {
+    return new WhatsAppSenderNotEnabledError();
+  }
+  return new Error(message);
+}
+
 export async function sendWhatsApp({ to, body }: SendWhatsAppOptions): Promise<{ id: string }> {
-  const transport = whatsappTransport();
-  if (!transport) throw new WhatsAppNotConfiguredError();
-  if (transport === "twilio") return sendViaTwilio({ to, body });
+  if (metaReady()) return sendViaMeta({ to, body });
+  if (twilioAccountReady()) {
+    if (!twilioWhatsAppFrom()) throw new WhatsAppSenderNotEnabledError();
+    return sendViaTwilio({ to, body });
+  }
+  throw new WhatsAppNotConfiguredError();
+}
+
+async function sendViaMeta({ to, body }: SendWhatsAppOptions): Promise<{ id: string }> {
 
   const token = process.env.WHATSAPP_TOKEN!.trim();
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID!.trim();
@@ -122,7 +150,7 @@ export async function sendWhatsApp({ to, body }: SendWhatsAppOptions): Promise<{
       text ||
       res.statusText ||
       "WhatsApp request failed";
-    console.error("WhatsApp Cloud API error:", res.status, msg);
+    console.error("WhatsApp Cloud API error:", res.status);
     throw new Error(msg);
   }
 
@@ -133,7 +161,7 @@ async function sendViaTwilio({ to, body }: SendWhatsAppOptions): Promise<{ id: s
   const accountSid = process.env.TWILIO_ACCOUNT_SID!.trim();
   const authToken = process.env.TWILIO_AUTH_TOKEN!.trim();
   const from = twilioWhatsAppFrom();
-  if (!from) throw new WhatsAppNotConfiguredError();
+  if (!from) throw new WhatsAppSenderNotEnabledError();
 
   const toNumber = toE164(to);
   if (toNumber.replace(/\D/g, "").length < 8) {
@@ -165,8 +193,8 @@ async function sendViaTwilio({ to, body }: SendWhatsAppOptions): Promise<{ id: s
   }
   if (!res.ok) {
     const msg = data.message || data.error_message || "WhatsApp request failed";
-    console.error("Twilio WhatsApp error:", res.status, msg);
-    throw new Error(msg);
+    console.error("Twilio WhatsApp error:", res.status);
+    throw friendlyWhatsAppError(msg);
   }
   return { id: data.sid ?? "" };
 }
