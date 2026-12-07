@@ -309,7 +309,7 @@ export function LoginLandingSections() {
             </div>
             <div className="mt-6 flex items-baseline gap-1.5">
               <span className="text-sm font-medium text-muted-foreground">Starts </span>
-              <span className="text-3xl font-bold tracking-tight text-primary tabular-nums">₹1,500</span>
+              <span className="text-3xl font-bold tracking-tight text-primary tabular-nums">₹4,999</span>
               <span className="text-sm text-muted-foreground">/month</span>
             </div>
             <ul className="mt-6 space-y-4">
