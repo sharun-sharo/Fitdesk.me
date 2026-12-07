@@ -74,6 +74,8 @@ type ClientOption = {
   fullName: string;
   phone: string | null;
   offeringId: string | null;
+  offeringIds: string[];
+  personalTrainerId: string | null;
 };
 
 type OfferingOption = {
@@ -173,6 +175,7 @@ export default function PaymentsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formClientId, setFormClientId] = useState("");
   const [formOfferingId, setFormOfferingId] = useState("");
+  const [formTrainerId, setFormTrainerId] = useState("");
   const [clientSearchQuery, setClientSearchQuery] = useState("");
   const [clientDropdownOpen, setClientDropdownOpen] = useState(false);
   const [formAmount, setFormAmount] = useState("");
@@ -252,11 +255,20 @@ export default function PaymentsPage() {
       const data = await res.json();
       setClients(
         (data.items ?? []).map(
-          (c: { id: string; fullName: string; phone?: string | null; offeringId?: string | null }) => ({
+          (c: {
+            id: string;
+            fullName: string;
+            phone?: string | null;
+            offeringId?: string | null;
+            offeringIds?: string[];
+            personalTrainerId?: string | null;
+          }) => ({
             id: c.id,
             fullName: c.fullName,
             phone: c.phone ?? null,
             offeringId: c.offeringId ?? null,
+            offeringIds: c.offeringIds ?? [],
+            personalTrainerId: c.personalTrainerId ?? null,
           })
         )
       );
@@ -272,18 +284,30 @@ export default function PaymentsPage() {
     })();
   }, []);
 
+  function paymentAmount(offeringId: string, trainerId: string) {
+    const plan = offerings.find((o) => o.id === offeringId && (o.type === "SUBSCRIPTION_PLAN" || o.type === "GROUP_SESSION"));
+    const trainer = offerings.find((o) => o.id === trainerId && o.type === "GYM_SESSION");
+    return String((plan?.price ?? 0) + (trainer?.price ?? 0));
+  }
+
   function applyClientOffering(clientId: string) {
     if (offeringChosenByOwner.current) return;
     const client = clients.find((c) => c.id === clientId);
-    const offering = client?.offeringId
-      ? offerings.find((o) => o.id === client.offeringId)
-      : undefined;
-    if (!offering) {
-      setFormOfferingId("");
-      return;
-    }
-    setFormOfferingId(offering.id);
-    setFormAmount(String(offering.price));
+    const planId =
+      (client?.offeringIds ?? []).find((id) =>
+        offerings.some((o) => o.id === id && (o.type === "SUBSCRIPTION_PLAN" || o.type === "GROUP_SESSION"))
+      ) ||
+      (client?.offeringId &&
+      offerings.some((o) => o.id === client.offeringId && (o.type === "SUBSCRIPTION_PLAN" || o.type === "GROUP_SESSION"))
+        ? client.offeringId
+        : "");
+    const trainerId =
+      client?.personalTrainerId && offerings.some((o) => o.id === client.personalTrainerId && o.type === "GYM_SESSION")
+        ? client.personalTrainerId
+        : "";
+    setFormOfferingId(planId);
+    setFormTrainerId(trainerId);
+    setFormAmount(paymentAmount(planId, trainerId));
   }
 
   useEffect(() => {
@@ -387,6 +411,7 @@ export default function PaymentsPage() {
       setRecordOpen(false);
       setFormClientId("");
       setFormOfferingId("");
+      setFormTrainerId("");
       offeringChosenByOwner.current = false;
       setFormAmount("");
       setFormDate(new Date().toISOString().slice(0, 10));
@@ -563,29 +588,63 @@ export default function PaymentsPage() {
                     value={formOfferingId || "__none__"}
                     onValueChange={(v) => {
                       offeringChosenByOwner.current = true;
-                      if (v === "__none__") {
-                        setFormOfferingId("");
-                        return;
-                      }
-                      setFormOfferingId(v);
-                      const plan = offerings.find((o) => o.id === v);
-                      if (plan) setFormAmount(String(plan.price));
+                      const next = v === "__none__" ? "" : v;
+                      setFormOfferingId(next);
+                      setFormAmount(paymentAmount(next, formTrainerId));
                     }}
                   >
-                    <SelectTrigger className="rounded-xl mt-1">
+                    <SelectTrigger className="mt-1 h-auto min-h-10 whitespace-normal rounded-xl py-2 text-left [&>span]:line-clamp-none [&>span]:whitespace-normal">
                       <SelectValue placeholder="None" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__none__">None</SelectItem>
                       {offerings
-                        .filter((plan) => plan.type !== "PERSONAL_TRAINING")
+                        .filter((plan) => plan.type === "SUBSCRIPTION_PLAN" || plan.type === "GROUP_SESSION")
                         .map((plan) => (
                         <SelectItem key={plan.id} value={plan.id}>
-                          {plan.name} · {OFFERING_TYPE_LABELS[plan.type]} · {BILLING_PERIOD_LABELS[plan.period]} · {formatCurrency(plan.price)}
+                          {plan.name} · {OFFERING_TYPE_LABELS[plan.type]} · {BILLING_PERIOD_LABELS[plan.period]}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
+                  {(() => {
+                    const plan = offerings.find((o) => o.id === formOfferingId);
+                    return plan ? (
+                      <p className="text-xs text-muted-foreground mt-1">{formatCurrency(plan.price)}</p>
+                    ) : null;
+                  })()}
+                </div>
+                <div>
+                  <Label>Personal Trainer</Label>
+                  <Select
+                    value={formTrainerId || "__none__"}
+                    onValueChange={(v) => {
+                      offeringChosenByOwner.current = true;
+                      const next = v === "__none__" ? "" : v;
+                      setFormTrainerId(next);
+                      setFormAmount(paymentAmount(formOfferingId, next));
+                    }}
+                  >
+                    <SelectTrigger className="mt-1 h-auto min-h-10 whitespace-normal rounded-xl py-2 text-left [&>span]:line-clamp-none [&>span]:whitespace-normal">
+                      <SelectValue placeholder="None" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">None</SelectItem>
+                      {offerings
+                        .filter((plan) => plan.type === "GYM_SESSION")
+                        .map((plan) => (
+                          <SelectItem key={plan.id} value={plan.id}>
+                            {plan.name} · {BILLING_PERIOD_LABELS[plan.period]}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                  {(() => {
+                    const trainer = offerings.find((o) => o.id === formTrainerId && o.type === "GYM_SESSION");
+                    return trainer ? (
+                      <p className="text-xs text-muted-foreground mt-1">{formatCurrency(trainer.price)}</p>
+                    ) : null;
+                  })()}
                 </div>
                 <div>
                   <Label>Amount (₹)</Label>

@@ -194,6 +194,7 @@ export type WelcomeMessageInput = {
   gymName: string;
   planName?: string | null;
   planPeriod?: string | null;
+  plans?: { name: string; period?: string | null }[] | null;
   trainingName?: string | null;
   trainingPeriod?: string | null;
   totalAmount?: number | null;
@@ -210,14 +211,25 @@ export function buildClientWelcomeMessage(input: WelcomeMessageInput): string {
   const lines = [`Hey ${firstName(input.fullName)}, you joined ${gym}.`];
   const start = input.startDate ? formatWhatsAppDate(input.startDate) : null;
   const end = input.endDate ? formatWhatsAppDate(input.endDate) : null;
-  const plan = input.planName?.trim() ? planPhrase(input.planName, input.planPeriod) : null;
+  const namedPlans = (input.plans ?? [])
+    .map((plan) => planPhrase(plan.name, plan.period))
+    .filter(Boolean);
+  const plan =
+    namedPlans.length > 0
+      ? namedPlans.join(", ")
+      : input.planName?.trim()
+        ? planPhrase(input.planName, input.planPeriod)
+        : null;
   const training = input.trainingName?.trim()
     ? planPhrase(input.trainingName, input.trainingPeriod)
     : null;
   const dates =
     start && end ? `, from ${start} to ${end}` : start ? `, from ${start}` : end ? `, until ${end}` : "";
 
-  if (plan) lines.push(`Your Gym Subscription is ${plan}${dates}.`);
+  if (plan) {
+    const label = namedPlans.length > 1 ? "Your plans are" : "Your subscription is";
+    lines.push(`${label} ${plan}${dates}.`);
+  }
   if (training) lines.push(`Personal Trainer is ${training}${plan ? "" : dates}.`);
   if (!plan && !training && dates) {
     lines.push(`Your membership is${dates.replace(/^, /, " ")}.`);

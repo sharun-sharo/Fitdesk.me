@@ -17,6 +17,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatCurrency, formatDate, isExpiringWithinDays } from "@/lib/utils";
+import { BILLING_PERIOD_LABELS, todayYmd, type BillingPeriod, type OfferingType } from "@/lib/billing-period";
+import { isPackagePlan, latestEndDate, planTypeLabel, sumPrices } from "@/lib/plan-selection";
+import { PlanMultiSelect } from "@/components/dashboard/plan-multi-select";
 import { ArrowLeft, User, IndianRupee, Pencil, Calendar, History, CreditCard, Plus, Upload, Camera, Trash2 } from "lucide-react";
 import { EditClientDialog } from "./edit-client-dialog";
 import { useToast } from "@/hooks/use-toast";
@@ -26,6 +29,14 @@ type SubscriptionStatusOption = "ACTIVE" | "EXPIRED" | "CANCELLED";
 type Payment = { id: string; amount: number; paymentDate: string; paymentMethod: string | null };
 
 type ClientHistoryEntry = { id: string; message: string; createdAt: string };
+
+type PlanDetail = {
+  id: string;
+  name: string;
+  type: OfferingType;
+  period: BillingPeriod;
+  price: number;
+};
 
 type Client = {
   id: string;
@@ -39,12 +50,18 @@ type Client = {
   subscriptionStartDate: string | null;
   subscriptionEndDate: string | null;
   subscriptionStatus: string;
+  plans?: PlanDetail[];
+  trainer?: PlanDetail | null;
+  offeringIds?: string[];
+  personalTrainerId?: string | null;
   totalAmount: number;
   amountPaid: number;
   storedAmountPaid?: number;
   payments: Payment[];
   history?: ClientHistoryEntry[];
 };
+
+const EMPTY_PLANS: PlanDetail[] = [];
 
 function normalizeError(msg: string | undefined): string {
   if (!msg || msg.trim() === "" || /^\d+\s*error(s)?$/i.test(msg.trim())) {
@@ -53,7 +70,7 @@ function normalizeError(msg: string | undefined): string {
   return msg;
 }
 
-export function ClientProfile({ client }: { client: Client }) {
+export function ClientProfile({ client, offerings }: { client: Client; offerings: PlanDetail[] }) {
   const router = useRouter();
   const { toast } = useToast();
   const [editOpen, setEditOpen] = useState(false);
@@ -63,6 +80,8 @@ export function ClientProfile({ client }: { client: Client }) {
   const [subscriptionFormOpen, setSubscriptionFormOpen] = useState(false);
   const [endDatePickerOpen, setEndDatePickerOpen] = useState(false);
   const [subForm, setSubForm] = useState({
+    offeringIds: [] as string[],
+    personalTrainerId: "",
     subscriptionStartDate: "",
     subscriptionEndDate: "",
     subscriptionStatus: "ACTIVE" as SubscriptionStatusOption,
@@ -74,18 +93,22 @@ export function ClientProfile({ client }: { client: Client }) {
     client.subscriptionStatus === "ACTIVE" &&
     isExpiringWithinDays(client.subscriptionEndDate, 7);
 
-  const hasSubscription =
-    client.subscriptionStartDate || client.subscriptionEndDate;
+  const plans = client.plans ?? EMPTY_PLANS;
+  const trainer = client.trainer ?? null;
+  const hasSubscription = plans.length > 0 || !!trainer || !!client.subscriptionStartDate || !!client.subscriptionEndDate;
+  const detailTotal = sumPrices([...plans.map((plan) => plan.price), trainer?.price]);
 
   useEffect(() => {
     if (!subscriptionFormOpen) return;
     setEndDatePickerOpen(false);
     setSubForm({
-      subscriptionStartDate: client.subscriptionStartDate ?? "",
-      subscriptionEndDate: client.subscriptionEndDate ?? "",
+      offeringIds: plans.map((plan) => plan.id),
+      personalTrainerId: trainer?.id ?? client.personalTrainerId ?? "",
+      subscriptionStartDate: client.subscriptionStartDate?.slice(0, 10) ?? "",
+      subscriptionEndDate: client.subscriptionEndDate?.slice(0, 10) ?? "",
       subscriptionStatus: (client.subscriptionStatus as SubscriptionStatusOption) || "ACTIVE",
     });
-  }, [subscriptionFormOpen, client.subscriptionStartDate, client.subscriptionEndDate, client.subscriptionStatus]);
+  }, [subscriptionFormOpen, client, plans, trainer?.id]);
 
   async function handleSaveSubscription(e: React.FormEvent) {
     e.preventDefault();
@@ -95,6 +118,12 @@ export function ClientProfile({ client }: { client: Client }) {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          offeringIds: subForm.offeringIds,
+          personalTrainerId: subForm.personalTrainerId || null,
+          totalAmount: sumPrices([
+            ...subForm.offeringIds.map((id) => offerings.find((plan) => plan.id === id)?.price),
+            offerings.find((plan) => plan.id === subForm.personalTrainerId)?.price,
+          ]),
           subscriptionStartDate: subForm.subscriptionStartDate || null,
           subscriptionEndDate: subForm.subscriptionEndDate || null,
           subscriptionStatus: subForm.subscriptionStatus && ["ACTIVE", "EXPIRED", "CANCELLED"].includes(subForm.subscriptionStatus)
@@ -349,8 +378,32 @@ export function ClientProfile({ client }: { client: Client }) {
         <CardContent className="space-y-4">
           <div>
             <p className="text-sm font-medium text-muted-foreground mb-2">Existing subscription</p>
+            {plans.length === 0 && !trainer ? (
+              <p className="text-sm text-muted-foreground mb-3">No subscription plan or personal trainer.</p>
+            ) : null}
             {hasSubscription ? (
               <div className="rounded-xl border bg-muted/20 p-4 space-y-2">
+                {plans.map((plan) => (
+                  <p key={plan.id}>
+                    <span className="font-medium">{plan.name}</span>
+                    <span className="text-muted-foreground">
+                      {" "}
+                      · {planTypeLabel(plan.type)} · {BILLING_PERIOD_LABELS[plan.period]} · {formatCurrency(plan.price)}
+                    </span>
+                  </p>
+                ))}
+                {trainer ? (
+                  <p>
+                    <span className="font-medium">{trainer.name}</span>
+                    <span className="text-muted-foreground">
+                      {" "}
+                      · Personal Trainer · {BILLING_PERIOD_LABELS[trainer.period]} · {formatCurrency(trainer.price)}
+                    </span>
+                  </p>
+                ) : null}
+                <p>
+                  <span className="text-muted-foreground">Total price:</span> {formatCurrency(detailTotal)}
+                </p>
                 <p>
                   <span className="text-muted-foreground">Start:</span>{" "}
                   {client.subscriptionStartDate ? formatDate(client.subscriptionStartDate) : "—"}
@@ -384,16 +437,79 @@ export function ClientProfile({ client }: { client: Client }) {
           {subscriptionFormOpen ? (
             <form onSubmit={handleSaveSubscription} className="space-y-4 rounded-xl border p-4 bg-muted/10">
               <p className="text-sm font-medium">Add / Update subscription</p>
+              <div className="space-y-2">
+                <Label>Subscription</Label>
+                <PlanMultiSelect
+                  offerings={offerings.filter((plan) => isPackagePlan(plan.type))}
+                  selectedIds={subForm.offeringIds}
+                  onChange={(ids) => {
+                    const chosen = ids
+                      .map((id) => offerings.find((plan) => plan.id === id && isPackagePlan(plan.type)))
+                      .filter((plan): plan is PlanDetail => !!plan);
+                    setSubForm((f) => {
+                      const start = chosen.length > 0 ? f.subscriptionStartDate || todayYmd() : f.subscriptionStartDate;
+                      return {
+                        ...f,
+                        offeringIds: chosen.map((plan) => plan.id),
+                        subscriptionStartDate: start,
+                        subscriptionEndDate:
+                          chosen.length > 0 && start
+                            ? latestEndDate(start, chosen.map((plan) => plan.period))
+                            : f.subscriptionEndDate,
+                      };
+                    });
+                  }}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Personal Trainer</Label>
+                <Select
+                  value={subForm.personalTrainerId || "__none__"}
+                  onValueChange={(v) =>
+                    setSubForm((f) => ({ ...f, personalTrainerId: v === "__none__" ? "" : v }))
+                  }
+                >
+                  <SelectTrigger className="h-auto min-h-10 whitespace-normal rounded-xl py-2 text-left [&>span]:line-clamp-none [&>span]:whitespace-normal">
+                    <SelectValue placeholder="None" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">None</SelectItem>
+                    {offerings
+                      .filter((plan) => plan.type === "GYM_SESSION")
+                      .map((plan) => (
+                        <SelectItem key={plan.id} value={plan.id}>
+                          {plan.name} · {BILLING_PERIOD_LABELS[plan.period]}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+                {(() => {
+                  const selected = offerings.find((plan) => plan.id === subForm.personalTrainerId);
+                  return selected ? (
+                    <p className="text-xs text-muted-foreground">{formatCurrency(selected.price)}</p>
+                  ) : null;
+                })()}
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Start date</Label>
                   <DatePickerField
                     value={subForm.subscriptionStartDate || undefined}
                     onChange={(d) => {
-                      setSubForm((f) => ({
-                        ...f,
-                        subscriptionStartDate: d ? formatDateFns(d, "yyyy-MM-dd") : "",
-                      }));
+                      const start = d ? formatDateFns(d, "yyyy-MM-dd") : "";
+                      setSubForm((f) => {
+                        const chosen = f.offeringIds
+                          .map((id) => offerings.find((plan) => plan.id === id))
+                          .filter((plan): plan is PlanDetail => !!plan);
+                        return {
+                          ...f,
+                          subscriptionStartDate: start,
+                          subscriptionEndDate:
+                            start && chosen.length > 0
+                              ? latestEndDate(start, chosen.map((plan) => plan.period))
+                              : f.subscriptionEndDate,
+                        };
+                      });
                       if (d) setTimeout(() => setEndDatePickerOpen(true), 0);
                     }}
                     placeholder="mm/dd/yyyy"
@@ -433,6 +549,17 @@ export function ClientProfile({ client }: { client: Client }) {
                     <SelectItem value="CANCELLED">Cancelled</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+              <div className="rounded-xl border bg-background px-4 py-3">
+                <p className="text-sm text-muted-foreground">Total price</p>
+                <p className="text-lg font-semibold">
+                  {formatCurrency(
+                    sumPrices([
+                      ...subForm.offeringIds.map((id) => offerings.find((plan) => plan.id === id)?.price),
+                      offerings.find((plan) => plan.id === subForm.personalTrainerId)?.price,
+                    ])
+                  )}
+                </p>
               </div>
               <div className="flex gap-2">
                 <Button type="submit" disabled={subSaving} className="rounded-xl">

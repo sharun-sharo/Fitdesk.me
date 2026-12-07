@@ -3,6 +3,7 @@ import { getSessionOrThrow } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Decimal } from "@prisma/client/runtime/library";
 import { buildClientWelcomeMessage, sendWhatsApp } from "@/lib/whatsapp";
+import { offeringIdsFromBody, replaceClientPlans, resolvePackagePlans } from "@/lib/client-plans";
 
 export const dynamic = "force-dynamic";
 
@@ -22,21 +23,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const offeringId =
-      typeof body.offeringId === "string" && body.offeringId.trim()
-        ? body.offeringId.trim()
-        : null;
-    const offering = offeringId
-      ? await prisma.gymOffering.findFirst({
-          where: {
-            id: offeringId,
-            gymId: session.gymId,
-            type: { in: ["SUBSCRIPTION_PLAN", "GROUP_SESSION"] },
-          },
-          select: { id: true, name: true, period: true, price: true },
-        })
-      : null;
-    if (offeringId && !offering) {
+    const requestedPlanIds = offeringIdsFromBody(body) ?? [];
+    const plans = await resolvePackagePlans(session.gymId, requestedPlanIds);
+    if (!plans) {
       return NextResponse.json({ error: "Subscription not found" }, { status: 400 });
     }
 
@@ -88,13 +77,17 @@ export async function POST(request: Request) {
           ? new Date(body.subscriptionEndDate)
           : null,
         subscriptionStatus: body.subscriptionStatus || "ACTIVE",
-        offeringId: offering?.id ?? null,
+        offeringId: plans[0]?.id ?? null,
         personalTrainingId: personalTraining?.id ?? null,
         personalTrainerId: personalTrainer?.id ?? null,
         totalAmount: new Decimal(Number(body.totalAmount) || 0),
         amountPaid: new Decimal(Number(body.amountPaid) || 0),
       },
     });
+
+    if (plans.length > 0) {
+      await replaceClientPlans(client.id, plans);
+    }
 
     const phone = client.phone?.trim();
     let whatsappError: string | null = null;
@@ -105,8 +98,7 @@ export async function POST(request: Request) {
           body: buildClientWelcomeMessage({
             fullName: client.fullName,
             gymName: gym.name,
-            planName: offering?.name ?? null,
-            planPeriod: offering?.period ?? null,
+            plans: plans.map((plan) => ({ name: plan.name, period: plan.period })),
             trainingName: personalTrainer?.name ?? null,
             trainingPeriod: personalTrainer?.period ?? null,
             totalAmount: Number(client.totalAmount),

@@ -3,6 +3,7 @@ import { SubscriptionStatus } from "@prisma/client";
 import { getSessionOrThrow } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getEffectiveSubscriptionStatus } from "@/lib/utils";
+import { legacyPlanIds } from "@/lib/client-plans";
 
 export const dynamic = "force-dynamic";
 
@@ -83,6 +84,10 @@ export async function GET(request: Request) {
         include: {
           payments: { select: { amount: true, paymentDate: true }, orderBy: { paymentDate: "desc" } },
           offering: { select: { id: true, name: true, period: true, type: true } },
+          clientOfferings: {
+            orderBy: { sortOrder: "asc" },
+            select: { offeringId: true },
+          },
         },
       }),
       prisma.client.count({ where }),
@@ -105,6 +110,11 @@ export async function GET(request: Request) {
         subscriptionStartDate: c.subscriptionStartDate?.toISOString() ?? null,
         subscriptionEndDate: c.subscriptionEndDate?.toISOString() ?? null,
         offeringId: c.offeringId,
+        offeringIds: legacyPlanIds(
+          c.offeringId,
+          c.offering?.type ?? null,
+          c.clientOfferings.map((row) => row.offeringId)
+        ),
         offeringType: c.offering?.type ?? null,
         offeringName: c.offering?.name ?? null,
         personalTrainerId: c.personalTrainerId,

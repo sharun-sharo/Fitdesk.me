@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionOrThrow } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Decimal } from "@prisma/client/runtime/library";
+import { offeringIdsFromBody, replaceClientPlans, resolvePackagePlans } from "@/lib/client-plans";
 
 export const dynamic = "force-dynamic";
 
@@ -91,22 +92,14 @@ export async function PATCH(
     }
     if (typeof body.totalAmount === "number")
       data.totalAmount = new Decimal(body.totalAmount);
-    if (body.offeringId !== undefined) {
-      if (body.offeringId === null || body.offeringId === "") {
-        data.offeringId = null;
-      } else if (typeof body.offeringId === "string") {
-        const offering = await prisma.gymOffering.findFirst({
-          where: {
-            id: body.offeringId,
-            gymId: session.gymId,
-            type: { in: ["SUBSCRIPTION_PLAN", "GROUP_SESSION"] },
-          },
-        });
-        if (!offering) {
-          return NextResponse.json({ error: "Subscription not found" }, { status: 400 });
-        }
-        data.offeringId = offering.id;
+    const requestedPlanIds = offeringIdsFromBody(body);
+    let resolvedPlans: { id: string; name: string }[] | null = null;
+    if (requestedPlanIds !== undefined) {
+      resolvedPlans = await resolvePackagePlans(session.gymId, requestedPlanIds);
+      if (!resolvedPlans) {
+        return NextResponse.json({ error: "Subscription not found" }, { status: 400 });
       }
+      data.offeringId = resolvedPlans[0]?.id ?? null;
     }
     if (body.personalTrainingId !== undefined) {
       if (body.personalTrainingId === null || body.personalTrainingId === "") {
@@ -143,10 +136,21 @@ export async function PATCH(
       }
     }
 
+    const previousPlans = resolvedPlans
+      ? await prisma.clientOffering.findMany({
+          where: { clientId: id },
+          orderBy: { sortOrder: "asc" },
+          select: { offering: { select: { name: true } } },
+        })
+      : [];
+
     const updated = await prisma.client.update({
       where: { id },
       data,
     });
+    if (resolvedPlans) {
+      await replaceClientPlans(id, resolvedPlans);
+    }
 
     const changes: string[] = [];
     if (data.fullName !== undefined && data.fullName !== client.fullName)
@@ -169,11 +173,10 @@ export async function PATCH(
     }
     if (data.subscriptionStatus !== undefined && data.subscriptionStatus !== client.subscriptionStatus)
       changes.push(`Status: ${String(data.subscriptionStatus)}`);
-    if (data.offeringId !== undefined && data.offeringId !== client.offeringId) {
-      const nextName = data.offeringId
-        ? (await prisma.gymOffering.findUnique({ where: { id: String(data.offeringId) }, select: { name: true } }))?.name
-        : null;
-      changes.push(`Subscription: ${nextName ?? "—"}`);
+    if (resolvedPlans) {
+      const nextLabel = resolvedPlans.length > 0 ? resolvedPlans.map((plan) => plan.name).join(", ") : "—";
+      const previousLabel = previousPlans.map((row) => row.offering.name).join(", ") || "—";
+      if (nextLabel !== previousLabel) changes.push(`Subscription: ${nextLabel}`);
     }
     if (data.personalTrainingId !== undefined && data.personalTrainingId !== client.personalTrainingId) {
       const nextName = data.personalTrainingId

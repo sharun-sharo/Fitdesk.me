@@ -102,6 +102,7 @@ model GymOffering {
   clients                 Client[] @relation("ClientSubscription")
   personalTrainingClients Client[] @relation("ClientPersonalTraining")
   personalTrainerClients  Client[] @relation("ClientPersonalTrainer")
+  clientOfferings         ClientOffering[]
 
   @@index([gymId, type])
 }
@@ -130,6 +131,7 @@ model Client {
   offering         GymOffering?  @relation("ClientSubscription", fields: [offeringId], references: [id], onDelete: SetNull)
   personalTraining GymOffering?  @relation("ClientPersonalTraining", fields: [personalTrainingId], references: [id], onDelete: SetNull)
   personalTrainer  GymOffering?  @relation("ClientPersonalTrainer", fields: [personalTrainerId], references: [id], onDelete: SetNull)
+  clientOfferings  ClientOffering[]
   payments         Payment[]
   history          ClientHistory[]
 
@@ -139,6 +141,18 @@ model Client {
   @@index([offeringId])
   @@index([personalTrainingId])
   @@index([personalTrainerId])
+}
+
+model ClientOffering {
+  clientId   String
+  offeringId String
+  sortOrder  Int     @default(0)
+
+  client   Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  offering GymOffering @relation(fields: [offeringId], references: [id], onDelete: Cascade)
+
+  @@id([clientId, offeringId])
+  @@index([offeringId])
 }
 
 model ClientHistory {
