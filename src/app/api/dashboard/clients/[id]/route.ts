@@ -91,6 +91,23 @@ export async function PATCH(
     }
     if (typeof body.totalAmount === "number")
       data.totalAmount = new Decimal(body.totalAmount);
+    if (body.offeringId !== undefined) {
+      if (body.offeringId === null || body.offeringId === "") {
+        data.offeringId = null;
+      } else if (typeof body.offeringId === "string") {
+        const offering = await prisma.gymOffering.findFirst({
+          where: {
+            id: body.offeringId,
+            gymId: session.gymId,
+            type: "SUBSCRIPTION_PLAN",
+          },
+        });
+        if (!offering) {
+          return NextResponse.json({ error: "Subscription plan not found" }, { status: 400 });
+        }
+        data.offeringId = offering.id;
+      }
+    }
 
     const updated = await prisma.client.update({
       where: { id },
@@ -118,6 +135,12 @@ export async function PATCH(
     }
     if (data.subscriptionStatus !== undefined && data.subscriptionStatus !== client.subscriptionStatus)
       changes.push(`Status: ${String(data.subscriptionStatus)}`);
+    if (data.offeringId !== undefined && data.offeringId !== client.offeringId) {
+      const nextName = data.offeringId
+        ? (await prisma.gymOffering.findUnique({ where: { id: String(data.offeringId) }, select: { name: true } }))?.name
+        : null;
+      changes.push(`Plan: ${nextName ?? "—"}`);
+    }
     if (data.totalAmount !== undefined && Number(data.totalAmount) !== Number(client.totalAmount))
       changes.push(`Total amount: ₹${Number(updated.totalAmount)}`);
 

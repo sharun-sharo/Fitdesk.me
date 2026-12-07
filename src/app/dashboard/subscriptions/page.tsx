@@ -19,6 +19,8 @@ import { format as formatDateFns } from "date-fns";
 import { LayoutDashboard, CalendarRange } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { endDateForPeriod, todayYmd, BILLING_PERIOD_LABELS, type BillingPeriod, type OfferingType } from "@/lib/billing-period";
+import { OfferingsSection, type GymOffering } from "./offerings-section";
 
 type SubscriptionStatusOption = "ACTIVE" | "EXPIRED" | "CANCELLED";
 
@@ -31,6 +33,8 @@ type SubscriptionRow = {
   subscriptionStartDate: string | null;
   subscriptionEndDate: string | null;
   subscriptionStatus: string;
+  offeringId: string | null;
+  offeringName: string | null;
 };
 
 function DaysLeftCell({ subscriptionEndDate, status }: { subscriptionEndDate: string | null; status: string }) {
@@ -87,11 +91,19 @@ export default function SubscriptionsPage() {
   const [selectedClientId, setSelectedClientId] = useState<string>("");
   const [endDatePickerOpen, setEndDatePickerOpen] = useState(false);
   const [subSaving, setSubSaving] = useState(false);
+  const [offerings, setOfferings] = useState<GymOffering[]>([]);
   const [subForm, setSubForm] = useState({
+    offeringId: "",
     subscriptionStartDate: "",
     subscriptionEndDate: "",
     subscriptionStatus: "ACTIVE" as SubscriptionStatusOption,
   });
+
+  const OFFERING_TYPE_LABELS: Record<OfferingType, string> = {
+    SUBSCRIPTION_PLAN: "Plan",
+    GYM_SESSION: "Gym session",
+    GROUP_SESSION: "Group session",
+  };
 
   const fetchItems = useCallback(async () => {
     try {
@@ -104,9 +116,11 @@ export default function SubscriptionsPage() {
             id: c.id,
             fullName: c.fullName,
             joinDate: c.joinDate ?? "",
-            subscriptionStartDate: c.subscriptionStartDate,
-            subscriptionEndDate: c.subscriptionEndDate,
+            subscriptionStartDate: c.subscriptionStartDate ? c.subscriptionStartDate.slice(0, 10) : null,
+            subscriptionEndDate: c.subscriptionEndDate ? c.subscriptionEndDate.slice(0, 10) : null,
             subscriptionStatus: c.subscriptionStatus,
+            offeringId: c.offeringId ?? null,
+            offeringName: c.offeringName ?? null,
           }))
         );
       }
@@ -117,24 +131,57 @@ export default function SubscriptionsPage() {
     }
   }, []);
 
+  const fetchOfferings = useCallback(async () => {
+    try {
+      const res = await fetch("/api/dashboard/offerings");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.offerings)) setOfferings(data.offerings);
+    } catch {
+      setOfferings([]);
+    }
+  }, []);
+
   useEffect(() => {
     fetchItems();
-  }, [fetchItems]);
+    fetchOfferings();
+  }, [fetchItems, fetchOfferings]);
 
   useEffect(() => {
     if (!selectedClientId) {
-      setSubForm({ subscriptionStartDate: "", subscriptionEndDate: "", subscriptionStatus: "ACTIVE" });
+      setSubForm({
+        offeringId: "",
+        subscriptionStartDate: "",
+        subscriptionEndDate: "",
+        subscriptionStatus: "ACTIVE",
+      });
       return;
     }
     const client = items.find((c) => c.id === selectedClientId);
     if (client) {
       setSubForm({
+        offeringId: client.offeringId ?? "",
         subscriptionStartDate: client.subscriptionStartDate ?? "",
         subscriptionEndDate: client.subscriptionEndDate ?? "",
         subscriptionStatus: (client.subscriptionStatus as SubscriptionStatusOption) || "ACTIVE",
       });
     }
   }, [selectedClientId, items]);
+
+  function applyPlan(planId: string, startDate: string) {
+    const plan = offerings.find((p) => p.id === planId);
+    if (!plan) {
+      setSubForm((f) => ({ ...f, offeringId: "" }));
+      return;
+    }
+    const start = startDate || todayYmd();
+    setSubForm((f) => ({
+      ...f,
+      offeringId: plan.id,
+      subscriptionStartDate: start,
+      subscriptionEndDate: endDateForPeriod(start, plan.period),
+    }));
+  }
 
   async function handleSaveSubscription(e: React.FormEvent) {
     e.preventDefault();
@@ -148,6 +195,7 @@ export default function SubscriptionsPage() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          offeringId: subForm.offeringId || null,
           subscriptionStartDate: subForm.subscriptionStartDate || null,
           subscriptionEndDate: subForm.subscriptionEndDate || null,
           subscriptionStatus: subForm.subscriptionStatus && ["ACTIVE", "EXPIRED", "CANCELLED"].includes(subForm.subscriptionStatus)
@@ -191,30 +239,59 @@ export default function SubscriptionsPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Subscriptions</h1>
           <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
-            Track all member subscriptions, start and end dates, and status
+            Create subscription plans, gym sessions, and group sessions, then assign a plan to a member
           </p>
         </div>
       </div>
+
+      <OfferingsSection offerings={offerings} onRefresh={fetchOfferings} />
 
       {/* Add / Update subscription */}
       <Card className="rounded-2xl border-border/50 shadow-sm">
         <CardContent className="p-6">
           <form onSubmit={handleSaveSubscription} className="space-y-4 rounded-xl border p-4 bg-muted/10">
             <p className="text-sm font-medium">Add / Update subscription</p>
-            <div className="space-y-2">
-              <Label>Client</Label>
-              <Select value={selectedClientId} onValueChange={setSelectedClientId}>
-                <SelectTrigger className="rounded-xl">
-                  <SelectValue placeholder="Select client" />
-                </SelectTrigger>
-                <SelectContent>
-                  {items.map((c) => (
-                    <SelectItem key={c.id} value={c.id} className="rounded-lg">
-                      {c.fullName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Client</Label>
+                <Select value={selectedClientId} onValueChange={setSelectedClientId}>
+                  <SelectTrigger className="rounded-xl">
+                    <SelectValue placeholder="Select client" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {items.map((c) => (
+                      <SelectItem key={c.id} value={c.id} className="rounded-lg">
+                        {c.fullName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Plan or session</Label>
+                <Select
+                  value={subForm.offeringId || "__none__"}
+                  onValueChange={(v) => {
+                    if (v === "__none__") {
+                      setSubForm((f) => ({ ...f, offeringId: "" }));
+                      return;
+                    }
+                    applyPlan(v, subForm.subscriptionStartDate);
+                  }}
+                >
+                  <SelectTrigger className="rounded-xl">
+                    <SelectValue placeholder="Select a plan or session" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">None — set dates manually</SelectItem>
+                    {offerings.map((plan) => (
+                      <SelectItem key={plan.id} value={plan.id}>
+                        {plan.name} · {OFFERING_TYPE_LABELS[plan.type]} · {BILLING_PERIOD_LABELS[plan.period]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -222,10 +299,16 @@ export default function SubscriptionsPage() {
                 <DatePickerField
                   value={subForm.subscriptionStartDate || undefined}
                   onChange={(d) => {
-                    setSubForm((f) => ({
-                      ...f,
-                      subscriptionStartDate: d ? formatDateFns(d, "yyyy-MM-dd") : "",
-                    }));
+                    const start = d ? formatDateFns(d, "yyyy-MM-dd") : "";
+                    setSubForm((f) => {
+                      const plan = offerings.find((p) => p.id === f.offeringId);
+                      return {
+                        ...f,
+                        subscriptionStartDate: start,
+                        subscriptionEndDate:
+                          start && plan ? endDateForPeriod(start, plan.period as BillingPeriod) : f.subscriptionEndDate,
+                      };
+                    });
                     if (d) setTimeout(() => setEndDatePickerOpen(true), 0);
                   }}
                   placeholder="mm/dd/yyyy"
@@ -309,6 +392,7 @@ export default function SubscriptionsPage() {
                 <thead>
                   <tr className="border-b border-border/30 bg-muted/20">
                     <th className="text-left p-4 py-5 font-medium">Member</th>
+                    <th className="text-left p-4 py-5 font-medium">Plan</th>
                     <th className="text-left p-4 py-5 font-medium">Subscribed date</th>
                     <th className="text-left p-4 py-5 font-medium">Start date</th>
                     <th className="text-left p-4 py-5 font-medium">End date</th>
@@ -345,6 +429,9 @@ export default function SubscriptionsPage() {
                           >
                             {row.fullName}
                           </Link>
+                        </td>
+                        <td className="p-4 py-5 text-muted-foreground align-middle">
+                          {row.offeringName ?? "—"}
                         </td>
                         <td className="p-4 py-5 text-muted-foreground tabular-nums align-middle">
                           {row.joinDate ? formatDate(row.joinDate) : "—"}

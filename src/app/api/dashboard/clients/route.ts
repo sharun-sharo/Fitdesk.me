@@ -82,6 +82,7 @@ export async function GET(request: Request) {
         take: limit,
         include: {
           payments: { select: { amount: true, paymentDate: true }, orderBy: { paymentDate: "desc" } },
+          offering: { select: { id: true, name: true, period: true, type: true } },
         },
       }),
       prisma.client.count({ where }),
@@ -103,6 +104,9 @@ export async function GET(request: Request) {
         joinDate: c.joinDate.toISOString(),
         subscriptionStartDate: c.subscriptionStartDate?.toISOString() ?? null,
         subscriptionEndDate: c.subscriptionEndDate?.toISOString() ?? null,
+        offeringId: c.offeringId,
+        offeringName: c.offering?.name ?? null,
+        offeringPeriod: c.offering?.period ?? null,
         subscriptionStatus: getEffectiveSubscriptionStatus(
           c.subscriptionStatus,
           c.subscriptionEndDate?.toISOString() ?? null
