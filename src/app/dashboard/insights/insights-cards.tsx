@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -100,6 +101,7 @@ export function InsightsCards({
   whatIfNewRate,
 }: Props) {
   const { toast } = useToast();
+  const router = useRouter();
   const [sendingId, setSendingId] = useState<string | null>(null);
 
   const cards = [
@@ -354,7 +356,15 @@ export function InsightsCards({
                                       });
                                       return;
                                     }
-                                    if (data.fallback && data.url) {
+                                    if (data.needsWhatsAppNumber) {
+                                      toast({
+                                        title: "Add your WhatsApp number in Settings",
+                                        description: "Save the number you use for client messages.",
+                                      });
+                                      router.push("/dashboard/settings");
+                                      return;
+                                    }
+                                    if (data.url) {
                                       window.open(data.url, "_blank", "noopener,noreferrer");
                                       toast({
                                         title: "WhatsApp opened",

@@ -2,12 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionOrThrow } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getEffectiveSubscriptionStatus } from "@/lib/utils";
-import {
-  buildRenewalReminderMessage,
-  sendWhatsApp,
-  whatsappMeUrl,
-  WhatsAppNotConfiguredError,
-} from "@/lib/whatsapp";
+import { buildRenewalReminderMessage, whatsappMeUrl } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +26,7 @@ export async function POST(
         phone: true,
         subscriptionStatus: true,
         subscriptionEndDate: true,
-        gym: { select: { name: true } },
+        gym: { select: { name: true, whatsappNumber: true } },
       },
     });
 
@@ -68,21 +63,14 @@ export async function POST(
       );
     }
 
-    const body = buildRenewalReminderMessage(client.fullName, client.gym.name);
-    try {
-      await sendWhatsApp({ to: phone, body });
-    } catch (err) {
-      if (err instanceof WhatsAppNotConfiguredError) {
-        return NextResponse.json({
-          success: true,
-          fallback: true,
-          url: whatsappMeUrl(phone, body),
-        });
-      }
-      throw err;
+    if (!client.gym.whatsappNumber) {
+      return NextResponse.json({ needsWhatsAppNumber: true });
     }
 
-    return NextResponse.json({ success: true, message: "WhatsApp message sent" });
+    return NextResponse.json({
+      success: true,
+      url: whatsappMeUrl(phone, buildRenewalReminderMessage(client.fullName, client.gym.name)),
+    });
   } catch (e) {
     if (e instanceof Error && e.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

@@ -85,7 +85,7 @@ type OfferingOption = {
 };
 
 const OFFERING_TYPE_LABELS: Record<OfferingType, string> = {
-  SUBSCRIPTION_PLAN: "Plan",
+  SUBSCRIPTION_PLAN: "Personal training",
   GYM_SESSION: "Gym session",
   GROUP_SESSION: "Group session",
 };

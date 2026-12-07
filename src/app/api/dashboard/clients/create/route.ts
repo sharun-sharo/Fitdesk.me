@@ -2,12 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionOrThrow } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Decimal } from "@prisma/client/runtime/library";
-import {
-  buildClientWelcomeMessage,
-  sendWhatsApp,
-  whatsappMeUrl,
-  WhatsAppNotConfiguredError,
-} from "@/lib/whatsapp";
+import { buildClientWelcomeMessage, whatsappMeUrl } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +38,7 @@ export async function POST(request: Request) {
 
     const gym = await prisma.gym.findUnique({
       where: { id: session.gymId },
-      select: { name: true },
+      select: { name: true, whatsappNumber: true },
     });
 
     const client = await prisma.client.create({
@@ -67,41 +62,26 @@ export async function POST(request: Request) {
       },
     });
 
-    let whatsappSent = false;
-    let whatsappError: string | null = null;
-    let whatsappLink: string | null = null;
     const phone = client.phone?.trim();
-    if (phone) {
-      const welcome = buildClientWelcomeMessage({
-        fullName: client.fullName,
-        gymName: gym?.name ?? "",
-        planName: offering?.name ?? null,
-        planPeriod: offering?.period ?? null,
-        startDate: client.subscriptionStartDate,
-        endDate: client.subscriptionEndDate,
-      });
-      try {
-        await sendWhatsApp({ to: phone, body: welcome });
-        whatsappSent = true;
-      } catch (err) {
-        if (err instanceof WhatsAppNotConfiguredError) {
-          whatsappLink = whatsappMeUrl(phone, welcome);
-        } else {
-          console.error("Welcome WhatsApp failed:", err);
-          whatsappError =
-            err instanceof Error && err.message
-              ? err.message
-              : "Failed to send WhatsApp message";
-        }
-      }
-    }
+    const whatsappLink =
+      phone && gym?.whatsappNumber
+        ? whatsappMeUrl(
+            phone,
+            buildClientWelcomeMessage({
+              fullName: client.fullName,
+              gymName: gym.name,
+              planName: offering?.name ?? null,
+              planPeriod: offering?.period ?? null,
+              startDate: client.subscriptionStartDate,
+              endDate: client.subscriptionEndDate,
+            })
+          )
+        : null;
 
     return NextResponse.json({
       ...client,
       totalAmount: Number(client.totalAmount),
       amountPaid: Number(client.amountPaid),
-      whatsappSent,
-      whatsappError,
       whatsappLink,
     });
   } catch (e) {

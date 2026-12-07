@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionOrThrow } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { normalizeWhatsAppNumber } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ export async function GET() {
         invoiceLogoUrl: true,
         invoiceAddress: true,
         invoicePhone: true,
+        whatsappNumber: true,
         invoiceEmail: true,
         gstNumber: true,
       },
@@ -29,6 +31,7 @@ export async function GET() {
       invoiceLogoUrl: gym.invoiceLogoUrl,
       invoiceAddress: gym.invoiceAddress,
       invoicePhone: gym.invoicePhone,
+      whatsappNumber: gym.whatsappNumber,
       invoiceEmail: gym.invoiceEmail,
       gstNumber: gym.gstNumber,
     });
@@ -53,9 +56,17 @@ export async function PATCH(request: Request) {
       invoicePhone?: string | null;
       invoiceEmail?: string | null;
       gstNumber?: string | null;
+      whatsappNumber?: string;
     } = {};
     if (typeof body.invoiceAddress === "string" || body.invoiceAddress === null) data.invoiceAddress = body.invoiceAddress || null;
     if (typeof body.invoicePhone === "string" || body.invoicePhone === null) data.invoicePhone = body.invoicePhone || null;
+    if (body.whatsappNumber !== undefined) {
+      const normalized = normalizeWhatsAppNumber(String(body.whatsappNumber ?? ""));
+      if (!normalized) {
+        return NextResponse.json({ error: "Enter a valid WhatsApp number" }, { status: 400 });
+      }
+      data.whatsappNumber = normalized;
+    }
     if (typeof body.invoiceEmail === "string" || body.invoiceEmail === null) data.invoiceEmail = body.invoiceEmail || null;
     if (typeof body.gstNumber === "string" || body.gstNumber === null) data.gstNumber = body.gstNumber || null;
 
@@ -67,6 +78,7 @@ export async function PATCH(request: Request) {
         invoiceLogoUrl: true,
         invoiceAddress: true,
         invoicePhone: true,
+        whatsappNumber: true,
         invoiceEmail: true,
         gstNumber: true,
       },

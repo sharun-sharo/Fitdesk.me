@@ -60,6 +60,7 @@ model Gym {
   invoiceLogoUrl        String?
   invoiceAddress        String?
   invoicePhone          String?
+  whatsappNumber        String?
   invoiceEmail          String?
   gstNumber             String?
   createdAt             DateTime @default(now())

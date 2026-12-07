@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Settings as SettingsIcon } from "lucide-react";
+import { WhatsAppNumberForm } from "./whatsapp-number-form";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ export default async function SettingsPage() {
   });
   const gym = await prisma.gym.findUnique({
     where: { id: session.gymId },
-    select: { name: true },
+    select: { name: true, whatsappNumber: true },
   });
 
   return (
@@ -52,8 +53,9 @@ export default async function SettingsPage() {
             <p className="text-sm font-medium text-muted-foreground">Gym</p>
             <p className="text-foreground">{gym?.name ?? "—"}</p>
           </div>
+          <WhatsAppNumberForm initialNumber={gym?.whatsappNumber ?? ""} />
           <p className="text-xs text-muted-foreground pt-2">
-            Contact admin to change informations
+            Contact admin to change name, email, or gym.
           </p>
         </CardContent>
       </Card>

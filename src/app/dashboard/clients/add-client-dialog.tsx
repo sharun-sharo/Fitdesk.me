@@ -42,7 +42,7 @@ type OfferingOption = {
 };
 
 const OFFERING_TYPE_LABELS: Record<OfferingType, string> = {
-  SUBSCRIPTION_PLAN: "Plan",
+  SUBSCRIPTION_PLAN: "Personal training",
   GYM_SESSION: "Gym session",
   GROUP_SESSION: "Group session",
 };
@@ -137,19 +137,9 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
         toast({ title: data.error || "Failed to add client", variant: "destructive" });
         return;
       }
-      toast({
-        title: "Client added",
-        description: data.whatsappSent ? "Welcome message sent on WhatsApp." : undefined,
-        variant: "success",
-      });
+      toast({ title: "Client added", variant: "success" });
       if (data.whatsappLink) {
         window.open(data.whatsappLink, "_blank", "noopener,noreferrer");
-      } else if (data.whatsappError) {
-        toast({
-          title: "WhatsApp not sent",
-          description: data.whatsappError,
-          variant: "destructive",
-        });
       }
       setForm(defaultForm);
       onOpenChange(false);

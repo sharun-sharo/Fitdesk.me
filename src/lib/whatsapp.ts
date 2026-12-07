@@ -54,6 +54,16 @@ export function toE164(phone: string): string {
   return digits ? `+${digits}` : trimmed;
 }
 
+/** E.164 for a gym WhatsApp number, or null when it is not a phone number. */
+export function normalizeWhatsAppNumber(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  const e164 = toE164(trimmed);
+  const digits = e164.replace(/\D/g, "");
+  if (digits.length < 10 || digits.length > 15) return null;
+  return e164;
+}
+
 /** Cloud API `to` is digits with country code, no leading plus. */
 export function toWhatsAppRecipient(phone: string): string {
   return toE164(phone).replace(/^\+/, "");

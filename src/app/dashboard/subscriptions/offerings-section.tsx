@@ -33,8 +33,8 @@ export type GymOffering = {
 const GROUPS: { type: OfferingType; title: string; hint: string; icon: typeof Wallet }[] = [
   {
     type: "SUBSCRIPTION_PLAN",
-    title: "Subscription plans",
-    hint: "Memberships you can assign to a client",
+    title: "Personal training",
+    hint: "One-to-one training you can assign to a client",
     icon: Wallet,
   },
   {
@@ -183,7 +183,7 @@ export function OfferingsSection({
                     id={`${group.type}-name`}
                     value={draft.name}
                     onChange={(e) => setDraft(group.type, { name: e.target.value })}
-                    placeholder={group.type === "SUBSCRIPTION_PLAN" ? "Gold monthly" : "Morning batch"}
+                    placeholder={group.type === "SUBSCRIPTION_PLAN" ? "Morning PT" : "Morning batch"}
                     className="rounded-xl"
                   />
                 </div>
