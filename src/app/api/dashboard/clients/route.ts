@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { SubscriptionStatus } from "@prisma/client";
+import { Prisma, SubscriptionStatus } from "@prisma/client";
 import { getSessionOrThrow } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getEffectiveSubscriptionStatus } from "@/lib/utils";
 import { legacyPlanIds } from "@/lib/client-plans";
 import { isPackagePlan } from "@/lib/plan-selection";
+import { isGroupSlot } from "@/lib/group-slots";
 
 export const dynamic = "force-dynamic";
 
@@ -20,24 +21,17 @@ export async function GET(request: Request) {
     const limit = Math.min(50, Math.max(1, parseInt(searchParams.get("limit") || "10", 10)));
     const search = searchParams.get("search")?.trim() || "";
     const status = searchParams.get("status") || ""; // ACTIVE | EXPIRED | EXPIRING_SOON | ""
+    const planId = searchParams.get("planId")?.trim() || "";
+    const groupSlot = searchParams.get("groupSlot")?.trim() || "";
+    const trainerId = searchParams.get("trainerId")?.trim() || "";
 
     const now = new Date();
     const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
     const startOfToday = new Date(now);
     startOfToday.setHours(0, 0, 0, 0);
 
-    type Where = {
-      gymId: string;
-      fullName?: { contains: string; mode: "insensitive" };
-      phone?: { contains: string };
-      email?: { contains: string; mode: "insensitive" };
-      subscriptionStatus?: SubscriptionStatus;
-      subscriptionEndDate?: { not: null; gte?: Date; lte?: Date; lt?: Date } | null;
-      OR?: Array<Record<string, unknown>>;
-      AND?: Array<Record<string, unknown>>;
-    };
-    const where: Where = { gymId: session.gymId };
-    const andConditions: Record<string, unknown>[] = [];
+    const where: Prisma.ClientWhereInput = { gymId: session.gymId };
+    const andConditions: Prisma.ClientWhereInput[] = [];
 
     if (search) {
       andConditions.push({
@@ -71,6 +65,19 @@ export async function GET(request: Request) {
           { subscriptionEndDate: { lt: startOfToday } },
         ],
       });
+    }
+    if (planId) {
+      andConditions.push({
+        OR: [{ offeringId: planId }, { clientOfferings: { some: { offeringId: planId } } }],
+      });
+    }
+    if (groupSlot === "__none__") {
+      andConditions.push({ OR: [{ groupSlot: null }, { groupSlot: "" }] });
+    } else if (isGroupSlot(groupSlot)) {
+      andConditions.push({ groupSlot });
+    }
+    if (trainerId) {
+      andConditions.push({ personalTrainerId: trainerId });
     }
     if (andConditions.length > 0) {
       where.AND = andConditions;

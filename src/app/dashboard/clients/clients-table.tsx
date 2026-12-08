@@ -55,6 +55,9 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { GROUP_SLOTS } from "@/lib/group-slots";
+import { isPackagePlan, planOptionLabel } from "@/lib/plan-selection";
+import type { BillingPeriod, OfferingType } from "@/lib/billing-period";
 
 export type ClientRow = {
   id: string;
@@ -204,6 +207,12 @@ export function ClientsTable() {
   const [statusFilter, setStatusFilter] = useState("__all__");
   const [paymentFilter, setPaymentFilter] = useState("__all__");
   const [expiringFilter, setExpiringFilter] = useState("__all__");
+  const [planFilter, setPlanFilter] = useState("__all__");
+  const [slotFilter, setSlotFilter] = useState("__all__");
+  const [trainerFilter, setTrainerFilter] = useState("__all__");
+  const [offerings, setOfferings] = useState<
+    { id: string; name: string; type: OfferingType; period: BillingPeriod }[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [sendingReminderId, setSendingReminderId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -212,9 +221,12 @@ export function ClientsTable() {
   const { toast } = useToast();
 
   const statusParam = statusFilter === "__all__" ? "" : statusFilter;
+  const planParam = planFilter === "__all__" ? "" : planFilter;
+  const slotParam = slotFilter === "__all__" ? "" : slotFilter;
+  const trainerParam = trainerFilter === "__all__" ? "" : trainerFilter;
 
   const fetchClients = useCallback(
-    async (p: number, s: string, st: string) => {
+    async (p: number, s: string, st: string, plan: string, slot: string, trainer: string) => {
       setLoading(true);
       try {
         const params = new URLSearchParams({
@@ -222,6 +234,9 @@ export function ClientsTable() {
           limit: String(limit),
           ...(s && { search: s }),
           ...(st && { status: st }),
+          ...(plan && { planId: plan }),
+          ...(slot && { groupSlot: slot }),
+          ...(trainer && { trainerId: trainer }),
         });
         const res = await fetch(`/api/dashboard/clients?${params}`);
         const data = await res.json();
@@ -240,33 +255,42 @@ export function ClientsTable() {
 
   const debouncedFetch = useMemo(
     () =>
-      debounceWithCancel((p: number, s: string, st: string) => {
-        fetchClients(p, s, st);
+      debounceWithCancel((p: number, s: string, st: string, plan: string, slot: string, trainer: string) => {
+        fetchClients(p, s, st, plan, slot, trainer);
       }, DEBOUNCE_MS),
     [fetchClients]
   );
 
   useEffect(() => {
-    fetchClients(page, search, statusParam);
-  }, [page, statusParam, fetchClients]);
+    fetch("/api/dashboard/offerings")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.offerings)) setOfferings(data.offerings);
+      })
+      .catch(() => setOfferings([]));
+  }, []);
+
+  useEffect(() => {
+    fetchClients(page, search, statusParam, planParam, slotParam, trainerParam);
+  }, [page, statusParam, planParam, slotParam, trainerParam, fetchClients]);
 
   useEffect(() => {
     if (search === "") {
       debouncedFetch.cancel();
       setPage(1);
-      fetchClients(1, "", statusParam);
+      fetchClients(1, "", statusParam, planParam, slotParam, trainerParam);
     } else {
       setPage(1);
-      debouncedFetch.run(1, search, statusParam);
+      debouncedFetch.run(1, search, statusParam, planParam, slotParam, trainerParam);
     }
     return () => debouncedFetch.cancel();
-  }, [search, statusParam, fetchClients, debouncedFetch]);
+  }, [search, statusParam, planParam, slotParam, trainerParam, fetchClients, debouncedFetch]);
 
   useEffect(() => {
-    const handler = () => fetchClients(page, search, statusParam);
+    const handler = () => fetchClients(page, search, statusParam, planParam, slotParam, trainerParam);
     window.addEventListener("clients-refresh", handler);
     return () => window.removeEventListener("clients-refresh", handler);
-  }, [page, search, statusParam, fetchClients]);
+  }, [page, search, statusParam, planParam, slotParam, trainerParam, fetchClients]);
 
   const filteredItems = useMemo(() => {
     let list = [...items];
@@ -294,12 +318,20 @@ export function ClientsTable() {
   }, [items, paymentFilter, expiringFilter, sortKey, sortDir]);
 
   const hasActiveFilters =
-    statusFilter !== "__all__" || paymentFilter !== "__all__" || expiringFilter !== "__all__";
+    statusFilter !== "__all__" ||
+    paymentFilter !== "__all__" ||
+    expiringFilter !== "__all__" ||
+    planFilter !== "__all__" ||
+    slotFilter !== "__all__" ||
+    trainerFilter !== "__all__";
 
   const clearFilters = () => {
     setStatusFilter("__all__");
     setPaymentFilter("__all__");
     setExpiringFilter("__all__");
+    setPlanFilter("__all__");
+    setSlotFilter("__all__");
+    setTrainerFilter("__all__");
     setPage(1);
   };
 
@@ -499,6 +531,46 @@ export function ClientsTable() {
           <SelectContent>
             <SelectItem value="__all__">All</SelectItem>
             <SelectItem value="expiring">Expiring in 7 days</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={planFilter} onValueChange={(v) => { setPlanFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-[180px] rounded-xl h-10" aria-label="Plan">
+            <SelectValue placeholder="Plan" />
+          </SelectTrigger>
+          <SelectContent className="min-w-[260px]">
+            <SelectItem value="__all__">All plans</SelectItem>
+            {offerings.filter((plan) => isPackagePlan(plan.type)).map((plan) => (
+              <SelectItem key={plan.id} value={plan.id}>
+                {planOptionLabel(plan)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={slotFilter} onValueChange={(v) => { setSlotFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-[210px] rounded-xl h-10" aria-label="Group slot">
+            <SelectValue placeholder="Group slot" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">All slots</SelectItem>
+            <SelectItem value="__none__">No slot</SelectItem>
+            {GROUP_SLOTS.map((slot) => (
+              <SelectItem key={slot} value={slot}>
+                {slot}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={trainerFilter} onValueChange={(v) => { setTrainerFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-[180px] rounded-xl h-10" aria-label="Personal trainer">
+            <SelectValue placeholder="Personal trainer" />
+          </SelectTrigger>
+          <SelectContent className="min-w-[220px]">
+            <SelectItem value="__all__">All trainers</SelectItem>
+            {offerings.filter((plan) => plan.type === "GYM_SESSION").map((plan) => (
+              <SelectItem key={plan.id} value={plan.id}>
+                {plan.name}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
         {hasActiveFilters && (
