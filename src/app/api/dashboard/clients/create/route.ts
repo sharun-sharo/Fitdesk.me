@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { Decimal } from "@prisma/client/runtime/library";
 import { buildClientWelcomeMessage, whatsappMeUrl } from "@/lib/whatsapp";
 import { offeringIdsFromBody, replaceClientPlans, resolvePackagePlans } from "@/lib/client-plans";
+import { groupSlotFromBody, groupSlotIsInvalid } from "@/lib/group-slots";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +58,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Personal Trainer not found" }, { status: 400 });
     }
 
+    if (groupSlotIsInvalid(body.groupSlot)) {
+      return NextResponse.json({ error: "Group slot is not valid" }, { status: 400 });
+    }
+    const groupSlot = groupSlotFromBody(body.groupSlot) ?? null;
+
     const gym = await prisma.gym.findUnique({
       where: { id: session.gymId },
       select: { name: true },
@@ -80,6 +86,7 @@ export async function POST(request: Request) {
         offeringId: plans[0]?.id ?? null,
         personalTrainingId: personalTraining?.id ?? null,
         personalTrainerId: personalTrainer?.id ?? null,
+        groupSlot,
         totalAmount: new Decimal(Number(body.totalAmount) || 0),
         amountPaid: new Decimal(Number(body.amountPaid) || 0),
       },
@@ -106,6 +113,7 @@ export async function POST(request: Request) {
               trainingName: personalTrainer?.name ?? null,
               trainingPeriod: personalTrainer?.period ?? null,
               trainingPrice: personalTrainer ? Number(personalTrainer.price) : null,
+              groupSlot,
               totalAmount: Number(client.totalAmount),
               startDate: client.subscriptionStartDate,
               endDate: client.subscriptionEndDate,

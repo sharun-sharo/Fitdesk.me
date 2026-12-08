@@ -20,6 +20,8 @@ import { formatCurrency, formatDate, isExpiringWithinDays } from "@/lib/utils";
 import { BILLING_PERIOD_LABELS, todayYmd, type BillingPeriod, type OfferingType } from "@/lib/billing-period";
 import { isPackagePlan, latestEndDate, planTypeLabel, sumPrices } from "@/lib/plan-selection";
 import { PlanMultiSelect } from "@/components/dashboard/plan-multi-select";
+import { GroupSlotSelect } from "@/components/dashboard/group-slot-select";
+import { isGroupSlot } from "@/lib/group-slots";
 import { ArrowLeft, User, IndianRupee, Pencil, Calendar, History, CreditCard, Plus, Upload, Camera, Trash2 } from "lucide-react";
 import { EditClientDialog } from "./edit-client-dialog";
 import { useToast } from "@/hooks/use-toast";
@@ -54,6 +56,7 @@ type Client = {
   trainer?: PlanDetail | null;
   offeringIds?: string[];
   personalTrainerId?: string | null;
+  groupSlot?: string | null;
   totalAmount: number;
   amountPaid: number;
   storedAmountPaid?: number;
@@ -81,6 +84,7 @@ export function ClientProfile({ client, offerings }: { client: Client; offerings
   const [endDatePickerOpen, setEndDatePickerOpen] = useState(false);
   const [subForm, setSubForm] = useState({
     offeringIds: [] as string[],
+    groupSlot: "",
     personalTrainerId: "",
     subscriptionStartDate: "",
     subscriptionEndDate: "",
@@ -95,7 +99,9 @@ export function ClientProfile({ client, offerings }: { client: Client; offerings
 
   const plans = client.plans ?? EMPTY_PLANS;
   const trainer = client.trainer ?? null;
-  const hasSubscription = plans.length > 0 || !!trainer || !!client.subscriptionStartDate || !!client.subscriptionEndDate;
+  const groupSlot = client.groupSlot && isGroupSlot(client.groupSlot) ? client.groupSlot : "";
+  const hasSubscription =
+    plans.length > 0 || !!trainer || !!groupSlot || !!client.subscriptionStartDate || !!client.subscriptionEndDate;
   const detailTotal = sumPrices([...plans.map((plan) => plan.price), trainer?.price]);
 
   useEffect(() => {
@@ -103,6 +109,7 @@ export function ClientProfile({ client, offerings }: { client: Client; offerings
     setEndDatePickerOpen(false);
     setSubForm({
       offeringIds: plans.map((plan) => plan.id),
+      groupSlot,
       personalTrainerId: trainer?.id ?? client.personalTrainerId ?? "",
       subscriptionStartDate: client.subscriptionStartDate?.slice(0, 10) ?? "",
       subscriptionEndDate: client.subscriptionEndDate?.slice(0, 10) ?? "",
@@ -119,6 +126,7 @@ export function ClientProfile({ client, offerings }: { client: Client; offerings
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           offeringIds: subForm.offeringIds,
+          groupSlot: subForm.groupSlot || null,
           personalTrainerId: subForm.personalTrainerId || null,
           totalAmount: sumPrices([
             ...subForm.offeringIds.map((id) => offerings.find((plan) => plan.id === id)?.price),
@@ -378,7 +386,7 @@ export function ClientProfile({ client, offerings }: { client: Client; offerings
         <CardContent className="space-y-4">
           <div>
             <p className="text-sm font-medium text-muted-foreground mb-2">Existing subscription</p>
-            {plans.length === 0 && !trainer ? (
+            {plans.length === 0 && !trainer && !groupSlot ? (
               <p className="text-sm text-muted-foreground mb-3">No subscription plan or personal trainer.</p>
             ) : null}
             {hasSubscription ? (
@@ -392,6 +400,11 @@ export function ClientProfile({ client, offerings }: { client: Client; offerings
                     </span>
                   </p>
                 ))}
+                {groupSlot ? (
+                  <p>
+                    <span className="text-muted-foreground">Group Slot:</span> {groupSlot}
+                  </p>
+                ) : null}
                 {trainer ? (
                   <p>
                     <span className="font-medium">{trainer.name}</span>
@@ -459,6 +472,13 @@ export function ClientProfile({ client, offerings }: { client: Client; offerings
                       };
                     });
                   }}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Group Slot</Label>
+                <GroupSlotSelect
+                  value={subForm.groupSlot}
+                  onChange={(slot) => setSubForm((f) => ({ ...f, groupSlot: slot }))}
                 />
               </div>
               <div className="space-y-2">

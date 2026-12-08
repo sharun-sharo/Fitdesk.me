@@ -123,6 +123,7 @@ model Client {
   offeringId            String?
   personalTrainingId    String?
   personalTrainerId     String?
+  groupSlot             String?
   totalAmount           Decimal            @default(0) @db.Decimal(10, 2)
   amountPaid            Decimal            @default(0) @db.Decimal(10, 2)
   createdAt             DateTime           @default(now())

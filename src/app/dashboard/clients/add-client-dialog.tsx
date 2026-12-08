@@ -24,6 +24,7 @@ import { useToast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/utils";
 import { isPackagePlan, latestEndDate, sumPrices } from "@/lib/plan-selection";
 import { PlanMultiSelect } from "@/components/dashboard/plan-multi-select";
+import { GroupSlotSelect } from "@/components/dashboard/group-slot-select";
 import {
   BILLING_PERIOD_LABELS,
   todayYmd,
@@ -55,6 +56,7 @@ const defaultForm = {
   address: "",
   dateOfBirth: "",
   offeringIds: [] as string[],
+  groupSlot: "",
   personalTrainerId: "",
   subscriptionStartDate: "",
   subscriptionEndDate: "",
@@ -134,6 +136,7 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
           address: form.address.trim() || null,
           dateOfBirth: form.dateOfBirth || null,
           offeringIds: form.offeringIds,
+          groupSlot: form.groupSlot || null,
           personalTrainerId: form.personalTrainerId || null,
           subscriptionStartDate: form.subscriptionStartDate || null,
           subscriptionEndDate: form.subscriptionEndDate || null,
@@ -239,6 +242,13 @@ export function AddClientDialog({ open, onOpenChange }: Props) {
               offerings={offerings.filter((plan) => isPackagePlan(plan.type))}
               selectedIds={form.offeringIds}
               onChange={(ids) => applySelection(ids, form.personalTrainerId)}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label>Group Slot</Label>
+            <GroupSlotSelect
+              value={form.groupSlot}
+              onChange={(slot) => setForm((f) => ({ ...f, groupSlot: slot }))}
             />
           </div>
           <div className="grid gap-2">

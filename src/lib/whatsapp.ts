@@ -72,6 +72,7 @@ export type WelcomeMessageInput = {
   trainingName?: string | null;
   trainingPeriod?: string | null;
   trainingPrice?: number | null;
+  groupSlot?: string | null;
   totalAmount?: number | null;
   startDate?: Date | null;
   endDate?: Date | null;
@@ -105,6 +106,10 @@ export function buildClientWelcomeMessage(input: WelcomeMessageInput): string {
     }
   } else if (input.planName?.trim()) {
     lines.push(`Your subscription is ${planPhrase(input.planName, input.planPeriod)}.`);
+  }
+
+  if (input.groupSlot?.trim()) {
+    lines.push(`Group Slot: ${input.groupSlot.trim()}`);
   }
 
   if (input.trainingName?.trim()) {

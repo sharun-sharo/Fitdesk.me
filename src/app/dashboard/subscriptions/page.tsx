@@ -22,6 +22,8 @@ import { useToast } from "@/hooks/use-toast";
 import { todayYmd, BILLING_PERIOD_LABELS } from "@/lib/billing-period";
 import { isPackagePlan, latestEndDate, sumPrices } from "@/lib/plan-selection";
 import { PlanMultiSelect } from "@/components/dashboard/plan-multi-select";
+import { GroupSlotSelect } from "@/components/dashboard/group-slot-select";
+import { isGroupSlot } from "@/lib/group-slots";
 import { OfferingsSection, type GymOffering } from "./offerings-section";
 
 type SubscriptionStatusOption = "ACTIVE" | "EXPIRED" | "CANCELLED";
@@ -40,6 +42,7 @@ type SubscriptionRow = {
   offeringType?: string | null;
   offeringName: string | null;
   personalTrainerId?: string | null;
+  groupSlot?: string | null;
 };
 
 function DaysLeftCell({ subscriptionEndDate, status }: { subscriptionEndDate: string | null; status: string }) {
@@ -99,6 +102,7 @@ export default function SubscriptionsPage() {
   const [offerings, setOfferings] = useState<GymOffering[]>([]);
   const [subForm, setSubForm] = useState({
     offeringIds: [] as string[],
+    groupSlot: "",
     personalTrainerId: "",
     subscriptionStartDate: "",
     subscriptionEndDate: "",
@@ -124,6 +128,7 @@ export default function SubscriptionsPage() {
             offeringType: c.offeringType ?? null,
             offeringName: c.offeringName ?? null,
             personalTrainerId: c.personalTrainerId ?? null,
+            groupSlot: c.groupSlot && isGroupSlot(c.groupSlot) ? c.groupSlot : null,
           }))
         );
       }
@@ -154,6 +159,7 @@ export default function SubscriptionsPage() {
     if (!selectedClientId) {
       setSubForm({
         offeringIds: [],
+        groupSlot: "",
         personalTrainerId: "",
         subscriptionStartDate: "",
         subscriptionEndDate: "",
@@ -175,6 +181,7 @@ export default function SubscriptionsPage() {
       );
       setSubForm({
         offeringIds: planIds,
+        groupSlot: client.groupSlot && isGroupSlot(client.groupSlot) ? client.groupSlot : "",
         personalTrainerId: trainer?.id ?? "",
         subscriptionStartDate: client.subscriptionStartDate ?? "",
         subscriptionEndDate: client.subscriptionEndDate ?? "",
@@ -216,6 +223,7 @@ export default function SubscriptionsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           offeringIds: subForm.offeringIds,
+          groupSlot: subForm.groupSlot || null,
           personalTrainerId: subForm.personalTrainerId || null,
           totalAmount: sumPrices([
             ...selectedPlans(subForm.offeringIds).map((plan) => plan.price),
@@ -298,6 +306,13 @@ export default function SubscriptionsPage() {
                   offerings={offerings.filter((plan) => isPackagePlan(plan.type))}
                   selectedIds={subForm.offeringIds}
                   onChange={applyPlans}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Group Slot</Label>
+                <GroupSlotSelect
+                  value={subForm.groupSlot}
+                  onChange={(slot) => setSubForm((f) => ({ ...f, groupSlot: slot }))}
                 />
               </div>
               <div className="space-y-2">

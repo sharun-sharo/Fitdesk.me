@@ -118,6 +118,7 @@ export async function GET(request: Request) {
         offeringType: c.offering?.type ?? null,
         offeringName: c.offering?.name ?? null,
         personalTrainerId: c.personalTrainerId,
+        groupSlot: c.groupSlot,
         offeringPeriod: c.offering?.period ?? null,
         subscriptionStatus: getEffectiveSubscriptionStatus(
           c.subscriptionStatus,

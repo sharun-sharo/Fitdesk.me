@@ -3,6 +3,7 @@ import { getSessionOrThrow } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Decimal } from "@prisma/client/runtime/library";
 import { offeringIdsFromBody, replaceClientPlans, resolvePackagePlans } from "@/lib/client-plans";
+import { groupSlotFromBody, groupSlotIsInvalid } from "@/lib/group-slots";
 
 export const dynamic = "force-dynamic";
 
@@ -135,6 +136,12 @@ export async function PATCH(
         data.personalTrainerId = trainer.id;
       }
     }
+    if (body.groupSlot !== undefined) {
+      if (groupSlotIsInvalid(body.groupSlot)) {
+        return NextResponse.json({ error: "Group slot is not valid" }, { status: 400 });
+      }
+      data.groupSlot = groupSlotFromBody(body.groupSlot) ?? null;
+    }
 
     const previousPlans = resolvedPlans
       ? await prisma.clientOffering.findMany({
@@ -183,6 +190,9 @@ export async function PATCH(
         ? (await prisma.gymOffering.findUnique({ where: { id: String(data.personalTrainingId) }, select: { name: true } }))?.name
         : null;
       changes.push(`Group Class Subscription: ${nextName ?? "—"}`);
+    }
+    if (data.groupSlot !== undefined && data.groupSlot !== client.groupSlot) {
+      changes.push(`Group Slot: ${data.groupSlot ?? "—"}`);
     }
     if (data.personalTrainerId !== undefined && data.personalTrainerId !== client.personalTrainerId) {
       const nextName = data.personalTrainerId
