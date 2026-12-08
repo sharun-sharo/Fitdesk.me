@@ -4,6 +4,7 @@ import { getSessionOrThrow } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getEffectiveSubscriptionStatus } from "@/lib/utils";
 import { legacyPlanIds } from "@/lib/client-plans";
+import { isPackagePlan } from "@/lib/plan-selection";
 
 export const dynamic = "force-dynamic";
 
@@ -84,9 +85,10 @@ export async function GET(request: Request) {
         include: {
           payments: { select: { amount: true, paymentDate: true }, orderBy: { paymentDate: "desc" } },
           offering: { select: { id: true, name: true, period: true, type: true } },
+          personalTrainer: { select: { name: true } },
           clientOfferings: {
             orderBy: { sortOrder: "asc" },
-            select: { offeringId: true },
+            select: { offeringId: true, offering: { select: { name: true, type: true } } },
           },
         },
       }),
@@ -117,7 +119,12 @@ export async function GET(request: Request) {
         ),
         offeringType: c.offering?.type ?? null,
         offeringName: c.offering?.name ?? null,
+        planNames: c.clientOfferings
+          .map((row) => row.offering)
+          .filter((offering) => isPackagePlan(offering.type))
+          .map((offering) => offering.name),
         personalTrainerId: c.personalTrainerId,
+        trainerName: c.personalTrainer?.name ?? null,
         groupSlot: c.groupSlot,
         offeringPeriod: c.offering?.period ?? null,
         subscriptionStatus: getEffectiveSubscriptionStatus(

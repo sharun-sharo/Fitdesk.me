@@ -317,6 +317,10 @@ export function ClientProfile({ client, offerings }: { client: Client; offerings
             <p><span className="text-muted-foreground">Phone:</span> {client.phone || "—"}</p>
             <p><span className="text-muted-foreground">Email:</span> {client.email || "—"}</p>
             <p><span className="text-muted-foreground">Address:</span> {client.address || "—"}</p>
+            <p>
+              <span className="text-muted-foreground">Date of birth:</span>{" "}
+              {client.dateOfBirth ? formatDate(client.dateOfBirth) : "—"}
+            </p>
             <p><span className="text-muted-foreground">Join date:</span> {formatDate(client.joinDate)}</p>
           </CardContent>
         </Card>

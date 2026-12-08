@@ -92,6 +92,17 @@ export async function POST(request: Request) {
       },
     });
 
+    const amountPaid = Number(body.amountPaid) || 0;
+    if (amountPaid > 0) {
+      await prisma.payment.create({
+        data: {
+          clientId: client.id,
+          amount: new Decimal(amountPaid),
+          paymentDate: new Date(),
+        },
+      });
+    }
+
     if (plans.length > 0) {
       await replaceClientPlans(client.id, plans);
     }

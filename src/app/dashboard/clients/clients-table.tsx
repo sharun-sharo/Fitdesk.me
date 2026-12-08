@@ -68,7 +68,19 @@ export type ClientRow = {
   amountPaid: number;
   pendingAmount: number;
   lastPaymentDate: string | null;
+  planNames?: string[];
+  trainerName?: string | null;
+  groupSlot?: string | null;
 };
+
+function savedDetails(c: ClientRow): string {
+  const parts = [
+    ...(c.planNames ?? []),
+    c.groupSlot || null,
+    c.trainerName ? `Trainer: ${c.trainerName}` : null,
+  ].filter((part): part is string => !!part);
+  return parts.join(" · ");
+}
 
 // ----- Reusable components -----
 
@@ -620,6 +632,12 @@ export function ClientsTable() {
                               {c.phone}
                             </button>
                           )}
+                          {c.email ? (
+                            <span className="text-xs text-muted-foreground truncate">{c.email}</span>
+                          ) : null}
+                          {savedDetails(c) ? (
+                            <span className="text-xs text-muted-foreground">{savedDetails(c)}</span>
+                          ) : null}
                         </div>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -814,9 +832,15 @@ export function ClientsTable() {
                                 >
                                   {c.phone}
                                 </button>
-                              ) : (
-                                <span className="text-xs text-muted-foreground">{c.email ?? "—"}</span>
-                              )}
+                              ) : null}
+                              {c.email ? (
+                                <span className="text-xs text-muted-foreground">{c.email}</span>
+                              ) : !c.phone ? (
+                                <span className="text-xs text-muted-foreground">—</span>
+                              ) : null}
+                              {savedDetails(c) ? (
+                                <span className="text-xs text-muted-foreground">{savedDetails(c)}</span>
+                              ) : null}
                             </div>
                           </td>
                           <td className="p-4 py-5 align-middle text-left">
